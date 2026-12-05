@@ -13,6 +13,10 @@ except PackageNotFoundError:
     __version__ = "0+uninstalled"
 
 _EXPORTS = {
+    "BodyTelemetry": "monitoring",
+    "MonitoringSnapshot": "monitoring",
+    "ExperimentConfig": "configuration",
+    "load_config": "configuration",
     "ScenarioOptions": "services",
     "ScenarioResult": "services",
     "PresetEntry": "services",
@@ -49,6 +53,11 @@ _EXPORTS = {
     "DungeonScenario": "scenarios",
     "MazeScenario": "scenarios",
     "StaticBox": "scenarios",
+    "DynamicObstacleSettings": "scenarios.dynamic",
+    "DynamicObstacle": "scenarios.dynamic",
+    "dynamic_objects": "scenarios.dynamic",
+    "SimulationObservation": "world",
+    "DynamicObstacleState": "world",
     "StaticObjectSettings": "scenarios",
     "ScenarioPreset": "scenarios",
     "load_preset": "scenarios",

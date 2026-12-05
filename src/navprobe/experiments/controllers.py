@@ -14,6 +14,11 @@ class ControllerContext:
     scenario: object | None
     route: tuple | None
     route_path: Path | None
+    world: object | None = None
+
+    @property
+    def observation(self):
+        return self.world.observation if self.world is not None else None
 
 
 class Controller(Protocol):

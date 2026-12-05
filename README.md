@@ -7,12 +7,12 @@ controllers in MuJoCo through a Python library. The command line and optional
 graphical editor use the same configuration and execution services.
 
 - Corridors, loops, BSP dungeons, and DFS/Prim/Growing Tree mazes.
-- Configurable terrain, dimensions, seeds, and static obstacles.
+- Configurable terrain, dimensions, seeds, static boxes, and bouncing dynamic cylinders.
 - Saved scenarios and environment-only XML export.
-- Bundled robots and imported robot/controller experiment packages.
-- Obstacle-aware A* for the simple robot on supported flat layouts.
+- Bundled simple, Google, and sensor-equipped TIAGo robots, plus imported robot/controller packages.
+- Obstacle-aware A* for the simple robot and A* + sensor DWA for TIAGo on flat layouts.
 
-Dynamic obstacles and LoomRV runtime monitoring are planned extensions.
+Basic runtime outcome measurements remain planned. See [dynamic obstacles](docs/dynamic-obstacles.md) for the implemented bouncing controller.
 
 ## Installation
 
@@ -38,24 +38,25 @@ Choose the installation that fits your workflow:
 | `pip install --pre "navprobe[scenic]"` | Base package plus constrained scenario sampling |
 | `pip install --pre "navprobe[all]"` | Both GUI and Scenic |
 
-**NavProbe is in alpha (`0.1.0a2`): APIs and behaviour may change.** The `--pre`
+**NavProbe is in alpha (`0.1.0a3`): APIs and behaviour may change.** The `--pre`
 flag enables installation of prereleases. See the
 [installation guide](docs/installation.md) for source installation, upgrades,
 platform notes, and compatibility.
 
 ## Python library
 
-```python
-from navprobe import create_scenario, generate_environment, open_simulation
+Use a [TOML configuration](docs/configuration.md) for generation and simulation:
 
-preset = create_scenario(maze=True, maze_rows=4, maze_columns=4, robot="simple_robot")
-generate_environment(preset, "maze.xml")
-with open_simulation(scenario=preset, robot="simple_robot") as simulation:
+```python
+from navprobe import generate_environment, open_simulation
+
+generate_environment("experiment.toml")
+with open_simulation("experiment.toml") as simulation:
     simulation.step(1000)
 ```
 
-These services require NavProbe `0.1.0a2` or later. See the [Python API guide](docs/api.md) for all
-settings, imported experiments, lifecycle management, and optional viewers.
+TOML support describes the development version; install from source for now.
+Existing Python option/keyword calls remain supported. See the [Python API guide](docs/api.md).
 
 ## Quick start
 
@@ -65,17 +66,19 @@ Open the editor:
 navprobe --gui
 ```
 
-Generate a maze without opening a viewer:
+Copy [examples/experiment.toml](examples/experiment.toml), then generate or run:
 
 ```bash
-navprobe generate --maze --maze-rows 4 --maze-columns 4 --output maze.xml
+navprobe generate --config experiment.toml
+navprobe run --config experiment.toml
+# Sensor-equipped TIAGo example:
+navprobe run --config examples/tiago.toml
+# Bouncing agents with bounded angle/speed variation:
+navprobe run --config examples/dynamic-bounce.toml
 ```
 
-Run a small maze with static obstacles:
-
-```bash
-navprobe run --maze --maze-rows 4 --maze-columns 4 --static-objects 3 --simulation-speed 5
-```
+CLI generation/run workflows require a TOML file. The GUI's **Load TOML** action
+is optional; configuring scenarios through widgets still works.
 
 Use `navprobe --help`, `navprobe generate --help`, or `navprobe run --help` for
 options. Running `navprobe` alone opens the interactive prompt.
@@ -87,6 +90,7 @@ use `navprobe`; `robo-sim-py` remains an alias for the terminal command.
 | Guide | Contents |
 | --- | --- |
 | [Installation](docs/installation.md) | Dependencies, optional extras, platform requirements |
+| [TOML configuration](docs/configuration.md) | File schema, examples, relative paths, and overrides |
 | [CLI and simulation](docs/usage.md) | Commands, interactive prompt, importing scenes, exporting XML |
 | [Scenarios and navigation](docs/scenarios.md) | Layouts, terrain, Scenic obstacles, seeds, A*, playback speed |
 | [Experiment packages](docs/experiments.md) | Import formats and controller interfaces |
@@ -98,6 +102,9 @@ These guides are versioned with the code. Start at the
 
 ## Licence
 
-Original project code is **MIT-licensed**. Bundled Google Robot model assets
+Original project code is **MIT-licensed**. Bundled Google Robot and TIAGo model assets
 retain **Apache-2.0**. See [LICENSE](LICENSE) and
 [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Managed runs display live collision/goal measurements and robot telemetry. See
+[runtime monitoring](docs/monitoring.md) for definitions and library access.

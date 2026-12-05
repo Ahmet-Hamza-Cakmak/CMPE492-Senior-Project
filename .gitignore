@@ -38,3 +38,37 @@ htmlcov/
 
 # Local coding-agent instructions.
 /AGENTS.md
+
+# Outputs explicitly requested by the bundled TOML examples.
+/examples/scene.xml
+/examples/scenario.json
+/examples/tiago-maze.xml
+/examples/tiago-maze.json
+/examples/scene_assets/
+/examples/tiago-maze_assets/
+/examples/dynamic-bounce.xml
+/examples/dynamic-bounce.json
+/examples/dynamic-bounce_assets/
+
+/examples/dynamic-go-stop.xml
+/examples/dynamic-go-stop.json
+/examples/dynamic-go-stop_assets/
+
+/examples/dynamic-mixed.xml
+/examples/dynamic-mixed.json
+/examples/dynamic-mixed_assets/
+
+/examples/static-and-dynamic.xml
+/examples/static-and-dynamic.json
+/examples/static-and-dynamic_assets/
+
+# Local editor/agent state and operating-system metadata.
+/.vscode/
+/.idea/
+/.agents/
+/.codex/
+.DS_Store
+Thumbs.db
+
+# MuJoCo's local diagnostic output.
+/MUJOCO_LOG.TXT

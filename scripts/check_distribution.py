@@ -47,12 +47,13 @@ def check():
     assert any(line.lower().startswith('scenic') and 'scenic' in line for line in requirements)
     base_requirements = [line for line in requirements if ';' not in line]
     assert len(base_requirements) == 3, base_requirements
+    assert any(line.lower().startswith('tomli') and '3.11' in line for line in requirements), requirements
     info = metadata_paths[0].rsplit('/', 1)[0]
     entrypoints = configparser.ConfigParser()
     entrypoints.read_string(wheel[info + '/entry_points.txt'].decode())
     assert entrypoints['console_scripts']['navprobe'] == 'navprobe.cli:main'
     assert entrypoints['console_scripts']['robo-sim-py'] == 'navprobe.cli:main'
-    for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'src/navprobe/assets/google_robot/LICENSE'):
+    for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'src/navprobe/assets/google_robot/LICENSE', 'src/navprobe/assets/tiago_robot/LICENSE'):
         content = (ROOT / name).read_bytes()
         assert wheel.get(info + '/licenses/' + name) == content, name
         assert sdist.get(name) == content, name
@@ -63,7 +64,8 @@ def check():
         assert not Path(name).name.startswith('report-v2.'), name
         assert name not in ('dungeon.xml', 'populated.xml', 'challenge.xml'), name
     # Development/rebuild resources belong in the sdist, not the installed wheel.
-    for name in ('pyproject.toml', 'MANIFEST.in', 'scripts/check_distribution.py', 'docs/packaging.md'):
+    for name in ('pyproject.toml', 'MANIFEST.in', 'scripts/check_distribution.py', 'docs/packaging.md',
+                 'examples/experiment.toml', 'examples/defaults.toml', 'examples/tiago.toml', 'examples/dynamic-bounce.toml', 'tests/fixtures/defaults.toml'):
         assert name in sdist, name
     assert any(name.startswith('tests/') for name in sdist)
     print(f'Validated {len(expected)} runtime files in both archives, including all models, meshes, textures, presets, and Scenic programs.')

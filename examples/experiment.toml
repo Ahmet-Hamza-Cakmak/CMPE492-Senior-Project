@@ -1,0 +1,21 @@
+version = 1
+
+[scenario]
+maze = true
+maze_algorithm = "prim"
+maze_rows = 4
+maze_columns = 4
+cell_size = 3.0
+width = 2.0
+layout_seed = 7
+terrain = "flat"
+static_objects = 0
+
+[run]
+robot = "simple_robot"
+navigation = "astar"
+simulation_speed = 2.0
+
+[output]
+xml = "scene.xml"
+json = "scenario.json"

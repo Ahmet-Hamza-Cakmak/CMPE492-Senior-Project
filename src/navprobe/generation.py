@@ -11,7 +11,8 @@ from navprobe.simulation.generation import (
     ground_stage,
     walls_stage,
     static_objects_stage,
+    dynamic_objects_stage,
     lighting_stage,
 )
 
-__all__ = ['GenerationContext', 'GenerationStage', 'GenerationPipeline', 'generate_spec', 'export_scene', 'ground_stage', 'walls_stage', 'static_objects_stage', 'lighting_stage']
+__all__ = ['GenerationContext', 'GenerationStage', 'GenerationPipeline', 'generate_spec', 'export_scene', 'ground_stage', 'walls_stage', 'static_objects_stage', 'dynamic_objects_stage', 'lighting_stage']

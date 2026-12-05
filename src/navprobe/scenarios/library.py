@@ -44,10 +44,16 @@ class ScenarioPreset:
         if scenario.objects != StaticObjectSettings() or scenario.static_objects is not None:
             population = {"objects": asdict(scenario.objects),
                           "static_objects": None if scenario.static_objects is None else [asdict(obj) for obj in scenario.static_objects]}
+        from .dynamic import DynamicObstacleSettings
+        if scenario.dynamics != DynamicObstacleSettings() or scenario.dynamic_objects is not None:
+            population.update(dynamics=asdict(scenario.dynamics),
+                dynamic_objects=None if scenario.dynamic_objects is None else [asdict(obj) for obj in scenario.dynamic_objects])
         if isinstance(scenario, (MazeScenario, DungeonScenario)):
             values = asdict(scenario)
             if values["static_objects"] is not None:
                 values["static_objects"] = list(values["static_objects"])
+            if values["dynamic_objects"] is not None:
+                values["dynamic_objects"] = list(values["dynamic_objects"])
             return {"version": 4 if isinstance(scenario, MazeScenario) else 3,
                     "type": "maze" if isinstance(scenario, MazeScenario) else "dungeon",
                     "name": self.name, "description": self.description, **values}
@@ -75,7 +81,17 @@ def _population_fields(payload):
         if not isinstance(saved, list) or not all(isinstance(obj, dict) for obj in saved):
             raise ValueError("Static placements must be a list of box records.")
         saved = tuple(StaticBox(**obj) for obj in saved)
-    return {"objects": objects, "static_objects": saved}
+    from .dynamic import DynamicObstacleSettings, DynamicObstacle
+    dynamic_settings = payload.get("dynamics", {})
+    if not isinstance(dynamic_settings, dict):
+        raise ValueError("Dynamic settings must be an object.")
+    dynamics = DynamicObstacleSettings(**dynamic_settings)
+    moving = payload.get("dynamic_objects")
+    if moving is not None:
+        if not isinstance(moving,list) or not all(isinstance(obj,dict) for obj in moving):
+            raise ValueError("Dynamic placements must be a list of cylinder records.")
+        moving = tuple(DynamicObstacle(**obj) for obj in moving)
+    return {"objects": objects, "static_objects": saved, "dynamics": dynamics, "dynamic_objects": moving}
 
 
 def _number(value, label):
@@ -108,25 +124,25 @@ def parse_preset(payload):
             names = {field.name for field in fields(MazeScenario)}
             if payload.get("type") != "maze" or payload.keys() - (names | {"version", "type", "name", "description"}):
                 raise ValueError("Version 4 requires a maze scenario with recognized fields.")
-            values = {key: payload[key] for key in names - {"terrain", "objects", "static_objects"} if key in payload}
+            values = {key: payload[key] for key in names - {"terrain", "objects", "static_objects", "dynamics", "dynamic_objects"} if key in payload}
             return ScenarioPreset(payload["name"], payload.get("description", ""), MazeScenario(**values, terrain=terrain, **population))
         if payload["version"] == 3:
             from dataclasses import fields
             names = {field.name for field in fields(DungeonScenario)}
             if payload.get("type") != "dungeon" or payload.keys() - (names | {"version", "type", "name", "description"}):
                 raise ValueError("Version 3 requires a dungeon scenario with recognized fields.")
-            values = {key: payload[key] for key in names - {"terrain", "objects", "static_objects"} if key in payload}
+            values = {key: payload[key] for key in names - {"terrain", "objects", "static_objects", "dynamics", "dynamic_objects"} if key in payload}
             scenario = DungeonScenario(**values, terrain=terrain, **population)
             return ScenarioPreset(payload["name"], payload.get("description", ""), scenario)
         if payload["version"] == 2:
-            allowed = {"version", "type", "name", "description", "shape", "radius", "width", "line_width", "terrain", "objects", "static_objects"}
+            allowed = {"version", "type", "name", "description", "shape", "radius", "width", "line_width", "terrain", "objects", "static_objects", "dynamics", "dynamic_objects"}
             if payload.get("type") != "loop" or payload.keys() - allowed:
                 raise ValueError("Version 2 requires a loop scenario with recognized fields.")
             scenario = LoopScenario(payload["shape"], _number(payload["radius"], "Radius"),
                                     _number(payload["width"], "Width"),
                                     _number(payload["line_width"], "Line width"), terrain, **population)
             return ScenarioPreset(payload["name"], payload.get("description", ""), scenario)
-        allowed = {"version", "name", "description", "width", "line_width", "corridors", "terrain", "objects", "static_objects"}
+        allowed = {"version", "name", "description", "width", "line_width", "corridors", "terrain", "objects", "static_objects", "dynamics", "dynamic_objects"}
         if payload.keys() - allowed:
             raise ValueError("Scenario contains unknown fields.")
         parts = payload["corridors"]

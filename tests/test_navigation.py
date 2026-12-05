@@ -137,3 +137,38 @@ class PhysicalNavigationTests(unittest.TestCase):
                 self.assertTrue(controller.finished,str(data.qpos[:2]))
                 # The same immutable environment yields the same route on reset.
                 self.assertEqual(controller.points,create_controller(example_robot(),model,scenario).points)
+
+class StaticPlanningDiagnosticsTests(unittest.TestCase):
+    def test_error_explains_static_clearance_and_excludes_dynamic_objects(self):
+        from navprobe.navigation import plan_scenario
+        scenario=Scenario((Corridor(5),),width=.8)
+        with self.assertRaisesRegex(ValueError,'Dynamic obstacles are excluded'):
+            plan_scenario(scenario,clearance=.5)
+
+class PlaybackPacingTests(unittest.TestCase):
+    def test_elapsed_pacing_and_reported_rate_match_requested_speed(self):
+        for speed in (1,5):
+            with self.subTest(speed=speed):
+                scenario=Scenario((Corridor(2),))
+                model=build_model(example_robot(),scenario)
+                clock=SimpleNamespace(now=0.)
+                viewer=SimpleNamespace(cam=mujoco.MjvCamera(),
+                    is_running=Mock(side_effect=[True]*200+[False]),sync=Mock(),set_texts=Mock())
+                def sleep(seconds):clock.now+=seconds+.00005
+                original=mujoco.mj_step
+                def step(model,data):
+                    original(model,data)
+                    clock.now+=.0001
+                reports=[]
+                with patch('mujoco.viewer.launch_passive') as launch, \
+                     patch('navprobe.simulation.time.monotonic',side_effect=lambda:clock.now), \
+                     patch('navprobe.simulation.time.sleep',side_effect=sleep), \
+                     patch('mujoco.mj_step',side_effect=step):
+                    launch.return_value.__enter__.return_value=viewer
+                    result=run(model,scenario,simulation_speed=speed,monitoring_callback=reports.append)
+                self.assertAlmostEqual(result.elapsed_time,.4,places=8)
+                self.assertAlmostEqual(clock.now,.4/speed,delta=.0001)
+                self.assertEqual(result.requested_speed,speed)
+                if speed==1:
+                    self.assertAlmostEqual(result.achieved_speed,speed,delta=.03)
+                self.assertEqual(model.opt.timestep,.002)

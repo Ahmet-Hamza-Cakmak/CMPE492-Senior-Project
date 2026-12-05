@@ -1,5 +1,10 @@
 # Experiment packages and extensions
 
+CLI generation and execution require TOML configuration. The flag examples here
+use `defaults.toml` containing `version = 1`; explicit flags override it.
+See [TOML configuration](configuration.md) for the recommended file-based workflow.
+GUI configuration remains available without a file.
+
 The source selector supports:
 
 | Choice | Environment | Robot and controller |
@@ -153,6 +158,7 @@ see [map and controller inputs](api.md#map-and-controller-inputs).
 | `config` | Manifest's controller settings |
 | `scenario` | Generated scenario object for robot mode; `None` for full mode |
 | `route` | Ordered XY centreline tuple for generated tracks; `None` for full mode |
+| `observation` | Immutable simulation timestamp and all current dynamic-obstacle states; no agent policies or future trajectories |
 | `route_path` | Optional input file named by the manifest's `route`; otherwise `None` |
 
 Controllers may use the known route, MuJoCo sensor data, or a fixed sequence of commands. Receiving a route does not require using it. No sensor simulation or perception capability is added automatically. Controllers must match their robot's actuators and dynamics. Python dependencies must already be installed in the app's environment; packages do not automatically install requirements.
@@ -184,3 +190,5 @@ No Hello Stretch 3 or Monte Carlo model is added by this change.
 More complex circuit parameters, bridges or separate elevation layers would require extending the scenario schema/builder; the current registry is for planar closed routes with one size parameter. New corridor layouts need only a JSON preset.
 
 Implementation lives in `experiments/` (package validation and controller API), `simulation/` (model construction and execution), and the existing asset/scenario registries. The editor delegates execution to a fresh worker, preserving the old built-in and direct-XML workflows.
+
+Managed generated dynamic scenes provide current agent states through `context.observation`. The controller scenario context omits agent placement/policy settings while retaining static map information. Standalone scripts own their loops and do not receive automatic motion integration. See [dynamic obstacles](dynamic-obstacles.md).

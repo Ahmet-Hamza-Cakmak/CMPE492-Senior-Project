@@ -12,6 +12,7 @@ from shapely.ops import unary_union
 from . import Terrain
 from .dungeon import DungeonLayout, Room
 from .objects import StaticObjectSettings, StaticBox, validate_population
+from .dynamic import DynamicObstacleSettings, DynamicObstacle
 
 ALGORITHMS = {'dfs': 'Randomized DFS', 'prim': 'Randomized Prim', 'growing-tree': 'Growing Tree'}
 
@@ -30,6 +31,8 @@ class MazeScenario:
     terrain: Terrain = Terrain()
     objects: StaticObjectSettings = StaticObjectSettings()
     static_objects: tuple[StaticBox, ...] | None = None
+    dynamics: DynamicObstacleSettings = DynamicObstacleSettings()
+    dynamic_objects: tuple[DynamicObstacle, ...] | None = None
 
     def __post_init__(self):
         for name in ('rows', 'columns'):

@@ -30,7 +30,7 @@ class LibraryServiceTests(unittest.TestCase):
         self.assertFalse(RunOptions().has_generation_settings())
         settings = {f.name for f in fields(RunOptions)}
         # These select explicit operations rather than describe a scenario/run.
-        operations = {'help','command','kind','gui','save','output','path'}
+        operations = {'help','command','kind','gui','save','output','path','config'}
         for command in commands.choices.values():
             for action in command._actions:
                 self.assertIn(action.dest, settings | operations)

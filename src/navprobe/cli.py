@@ -3,6 +3,7 @@
 import argparse
 import cmd
 import json
+import re
 from pathlib import Path
 import shlex
 import sys
@@ -12,8 +13,22 @@ from .scenarios.library import (BUNDLED_DIRECTORY, ScenarioPreset, discover_pres
                                 load_preset, save_preset, user_scenario_directory)
 
 
+class _Parser(argparse.ArgumentParser):
+    def parse_args(self, args=None, namespace=None):
+        tokens = list(sys.argv[1:] if args is None else args)
+        result = super().parse_args(tokens, namespace)
+        actions = dict(self._option_string_actions)
+        for action in self._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for subparser in action.choices.values():
+                    actions.update(subparser._option_string_actions)
+        result._explicit = {actions[token.split("=", 1)[0]].dest for token in tokens
+                            if token.split("=", 1)[0] in actions}
+        return result
+
+
 def parser():
-    root = argparse.ArgumentParser(prog="navprobe", description="NavProbe: randomized robot navigation testing. No arguments opens the interactive navprobe> prompt.",
+    root = _Parser(prog="navprobe", description="NavProbe: randomized robot navigation testing. No arguments opens the interactive navprobe> prompt.",
                                    formatter_class=argparse.RawDescriptionHelpFormatter,
                                    epilog="""Usage:
   Terminal:           navprobe COMMAND [OPTIONS]
@@ -21,16 +36,21 @@ def parser():
   Inside navprobe>:   COMMAND [OPTIONS]  (omit navprobe)
 
 Start here:
+  generate --config experiment.toml --output scene.xml
+  run --config experiment.toml
   list presets          Show available track presets.
   generate --help       Terrain, layouts, static obstacles, and XML export.
-  run --help            Robot/controller selection, A*, and playback speed.
+  run --help            Robot/controllers, A*/DWA, monitoring, and playback.
   scenario --help       Save, reload, and edit scenario JSON.
 
 Optional installs: navprobe[gui] for editor/preview; navprobe[scenic] for sampling.
-Dynamic obstacles, runtime monitoring, and automated campaigns are not available yet.
+Bouncing dynamic cylinders are available on flat layouts (Scenic placement).
+Runtime collision/goal measurements and planar pose/speed/acceleration telemetry
+are displayed during managed runs. Automated campaigns are not available yet.
 
-Python API: from navprobe import ScenarioOptions, create_scenario, RunOptions, open_simulation
-Every scenario/run setting is available through these library services; see docs/api.md.
+Python API: create_scenario("experiment.toml"), open_simulation("experiment.toml").
+TOML is the default configuration workflow; direct Python options remain supported.
+See docs/configuration.md for version 1 tables, units, examples and path rules.
 
 Interactive controls: status, stop, restart, exit.
 Use help COMMAND inside the prompt, or COMMAND --help in either context.""")
@@ -69,7 +89,13 @@ Use help COMMAND inside the prompt, or COMMAND --help in either context.""")
             "preview": """  preview --preset 04_zigzag
   preview --loop figure_eight --radius 3""",
         }
-        item.epilog = ("""Examples (inside navprobe>; prepend navprobe in a terminal):
+        item.add_argument("--config", type=Path, help="required TOML configuration for this command; version = 1 with [scenario], [run], [output]; paths inside the file are relative to it; explicit CLI flags override file values")
+        item.epilog = ("""TOML configuration is required:
+  """ + action + """ --config experiment.toml
+See docs/configuration.md. Use an empty defaults.toml containing version = 1
+for the flag examples below. These examples show optional overrides of TOML values.
+
+Examples (inside navprobe>; prepend navprobe in a terminal):
 """ + examples[action] + """
 
 Dungeon example: generate --dungeon --rooms 6 --room-shape circular --layout-seed 7 --output scene.xml
@@ -79,12 +105,20 @@ A selected robot uses its initial-pose collision bounds plus --footprint-margin
 generation preserves the saved radius or uses 0.3 m. Saved placements are checked
 against the selected robot, not silently resampled; enlarge passages if rejected.
 This checks planar circular-footprint connectivity, not dynamics or turning.
+Dynamic cylinders use Scenic initial placement with protected endpoints and
+overlap checks; their initial positions do not have to leave a start-to-goal path. Bounce motion runs in MuJoCo with bounded speed/angle
+variation. Robot impacts use actual MuJoCo contact (no protective robot buffer)
+and count regardless of fault; future robot paths are not guaranteed clear.
+Example: run --config examples/dynamic-bounce.toml
+Controllers receive current agents via context.observation.dynamic_obstacles;
+policies and future trajectories are not supplied.
 New box samples require navprobe[scenic]; saved concrete placements can be reloaded
 without Scenic. Navigation placement targets the reference route while preserving
 geometric connectivity for --robot-radius; it does not guarantee controller success.
 With simple_robot, --navigation auto selects A* on flat dungeons, mazes, and
-populated corridors/loops. Other robots and uneven tracks retain line following,
-which does not avoid boxes. --no-auto-follow disables the bundled controller.
+populated corridors/loops. TIAGo uses A* + sensor DWA on flat layouts; select
+--robot tiago_robot and --navigation auto or dwa. Google retains line following,
+which does not avoid boxes. TIAGo automatic driving rejects uneven terrain. --no-auto-follow disables the bundled controller.
 The black ground line is the reference route; the blue viewer overlay is the A*
 plan. Dungeons and mazes use flat ground and known maps, without exploration.
 Maze example: generate --maze --maze-algorithm prim --maze-rows 8 --maze-columns 10 --width 2 --cell-size 3 --layout-seed 7 --output maze.xml
@@ -105,7 +139,9 @@ Wall height (0.3 m) and thickness (0.02 m) are currently fixed.
 """)
         if action == "generate":
             item.epilog += """
-Exports contain no robot or controller. Uneven terrain also creates a sibling
+Exports contain no robot or controller. Moving cylinders remain at their initial
+poses in XML; use run with the TOML/JSON scenario for dynamic motion.
+Uneven terrain also creates a sibling
 <output-stem>_assets directory; keep it beside the XML. Output files/assets
 must not already exist, and the parent directory must exist.
 run --scene opens the exported environment for inspection. Use run with the
@@ -124,11 +160,15 @@ record. Automatic test-case archiving and historical replay are outside scope.
             item.epilog += """
 --navigation, --grid-resolution, and --navigation-clearance apply to generated
 layouts, not imported scenes or packages. Explicit A* requires simple_robot on
-flat ground with automatic driving enabled. Grid/clearance options require A*.
+flat ground with automatic driving enabled. DWA requires tiago_robot on flat
+ground; grid/clearance options apply to its global A* plan too. Its clearance
+must cover the TIAGo footprint plus tracking margin (default at least 0.5 m).
 Full experiment ZIPs supply their own environment; only robot ZIPs accept layout
 options. --trust-package permits imported Python execution; it is not a sandbox.
 --simulation-speed changes playback pacing only, not physics time or robot speed.
 """
+        item.epilog = re.sub(r"\b(generate|run|scenario|preview)(?= --(?!config))",
+                             r"\1 --config defaults.toml", item.epilog)
         source = item.add_mutually_exclusive_group()
         source.add_argument("--scenic", type=Path, nargs="?", const=Path(__file__).parent / "scenarios/scenic/flat_corridors.scenic", help="sample a trusted Scenic file, or omit the path for bundled flat corridors; requires the scenic extra")
         item.add_argument("--scenic-seed", type=int, default=None, help="Scenic sampling seed (default: 42); requires --scenic; independent of terrain --seed")
@@ -165,6 +205,25 @@ options. --trust-package permits imported Python execution; it is not a sandbox.
             ("object-clearance", float, "minimum wall/object clearance in metres, 0–2 (default: 0.1)"),
         ):
             item.add_argument("--" + option, type=kind, help=description)
+        item.add_argument("--dynamic-controller", choices=("bounce", "go-stop", "mixed"), help="dynamic motion type: bounce (red), go-stop (green), or mixed (independent 50/50 choice per obstacle; total count only); cylinders move in managed simulations, not from exported XML alone")
+        for option, kind, description in (
+            ("dynamic-objects", int, "moving cylinders, integer 0–30 (default 0); Scenic initial placement; flat layouts only"),
+            ("dynamic-seed", int, "initial position/heading seed, 0–2147483647 (default 42)"),
+            ("motion-seed", int, "motion randomness seed, 0–2147483647 (default 42); independent of placement/layout seeds"),
+            ("dynamic-radius", float, "cylinder radius in metres, > 0 and <= 2 (default 0.25)"),
+            ("dynamic-height", float, "cylinder height in metres, > 0 and <= 3 (default 0.5)"),
+            ("dynamic-clearance", float, "wall/static/initial agent gap in metres, 0–2 (default 0.1)"),
+            ("dynamic-go-min", float, "go min phase duration in simulation seconds, > 0, min <= max (default 1); go-stop only"),
+            ("dynamic-go-max", float, "go max phase duration in simulation seconds, > 0, min <= max (default 4); go-stop only"),
+            ("dynamic-stop-min", float, "stop min phase duration in simulation seconds, > 0, min <= max (default 0.5); go-stop only"),
+            ("dynamic-stop-max", float, "stop max phase duration in simulation seconds, > 0, min <= max (default 2); go-stop only"),
+            ("dynamic-speed", float, "initial speed in m/s, between min and max speed (default 0.35)"),
+            ("dynamic-min-speed", float, "minimum bounce speed in m/s, > 0 (default 0.1)"),
+            ("dynamic-max-speed", float, "maximum bounce speed in m/s, <= 3 (default 0.8); bounds cumulative variations"),
+            ("bounce-angle-jitter", float, "relative reflected-incidence angle variation, fraction 0–0.5 (default 0.1 = +/-10%%); zero at normal incidence"),
+            ("bounce-speed-jitter", float, "relative incoming-speed variation per bounce, fraction 0–0.5 (default 0.1 = +/-10%%), clamped to speed bounds"),
+        ):
+            item.add_argument("--" + option, type=kind, help=description)
         item.add_argument("--footprint-margin", type=float, default=None, help="extra clearance added to inferred collision radius, metres >= 0 (default: 0.05); not added to manual --robot-radius")
         item.add_argument("--robot-body", help="root body name for footprint inference; required when the XML contains multiple robot trees")
         if action != "run":
@@ -190,10 +249,10 @@ options. --trust-package permits imported Python execution; it is not a sandbox.
             item.add_argument("--save", action="store_true", help="save the configured scenario and concrete placements to --library")
             item.add_argument("--output", type=Path, help="export scenario JSON and concrete placements to a new file; parent directory must exist")
         if action == "run":
-            item.add_argument("--navigation", choices=("auto", "line", "astar"), help="auto selects A* for simple_robot flat dungeons/mazes or populated tracks; otherwise line following")
-            item.add_argument("--grid-resolution", type=float, help="A* grid spacing in metres (default: 0.25); finer grids resolve narrower passages")
-            item.add_argument("--navigation-clearance", type=float, help="A* circular footprint plus tracking margin, >= 0.25 m (default: max(0.3, resolved footprint radius))")
-            item.add_argument("--simulation-speed", type=float, default=1.0, help="playback multiplier, 0.1–20 (default: 1); changes pacing, not physical robot speed or timestep")
+            item.add_argument("--navigation", choices=("auto", "line", "astar", "dwa"), help="auto: TIAGo uses sensor DWA with global A* on flat layouts; simple_robot uses A* for flat dungeons/mazes or populated tracks; otherwise line following")
+            item.add_argument("--grid-resolution", type=float, help="global A* grid spacing in metres for simple_robot A* or TIAGo DWA (default: 0.25)")
+            item.add_argument("--navigation-clearance", type=float, help="global-plan circular clearance in metres: simple_robot >= 0.25 (default max(0.3, footprint)); TIAGo >= footprint + 0.05 (default at least 0.5)")
+            item.add_argument("--simulation-speed", type=float, default=1.0, help="playback multiplier, 0.1–20 (default: 1); requested rate, limited by computation; changes pacing, not robot speed/timestep")
             model = item.add_mutually_exclusive_group()
             model.add_argument("--robot", default=None, help="registered robot key or custom XML path (default: simple_robot)")
             model.add_argument("--scene", type=Path, help="open existing XML unchanged; no robot or Python controller is added, including for environment-only exports")
@@ -202,8 +261,8 @@ options. --trust-package permits imported Python execution; it is not a sandbox.
             item.add_argument("--menagerie", type=Path, help="local MuJoCo Menagerie directory for packages that require it; requires --package")
             item.add_argument("--run-directory", type=Path, help="working/output directory for full ZIP entry-point scripts")
             item.add_argument("--trust-package", action="store_true", help="explicitly permit the selected ZIP's Python code to run")
-    validate = commands.add_parser("validate", help="validate scenario JSON, scene XML or experiment ZIP without running Python controllers")
-    validate.add_argument("path", type=Path, help="scenario .json, complete scene .xml, or experiment .zip to validate")
+    validate = commands.add_parser("validate", help="validate TOML schema, scenario JSON, scene XML or experiment ZIP without running Python controllers")
+    validate.add_argument("path", type=Path, help="TOML configuration (syntax/schema), scenario .json, complete scene .xml, or experiment .zip to validate")
     validate.add_argument("--menagerie", type=Path, help="local MuJoCo Menagerie directory if required by a ZIP package")
     return root
 
@@ -222,22 +281,50 @@ def _report_footprint(preset, footprint, *, manual=False):
         print(f"Robot footprint: {preset.scenario.objects.robot_radius:.3f} m radius ({source})", file=sys.stderr)
 
 
+def _configured_options(args, *, run=False):
+    from dataclasses import fields, replace
+    from .configuration import load_config
+    from .services import ScenarioOptions
+    from .execution import RunOptions
+    cls = RunOptions if run else ScenarioOptions
+    if not getattr(args, 'config', None):
+        return cls.from_mapping(vars(args))  # Internal compatibility helpers.
+    config = load_config(args.config)
+    base = config.run_options if run else config.scenario_options
+    names = {field.name for field in fields(cls)}
+    overrides = {key: getattr(args, key) for key in args._explicit if key in names}
+    sources = {'scenario', 'preset', 'scenic', 'maze', 'dungeon', 'loop', 'corridor'}
+    if sources & overrides.keys():
+        for key in sources - overrides.keys():
+            overrides[key] = False if key in ('maze', 'dungeon') else None
+    if run and {'robot', 'scene', 'package'} & overrides.keys():
+        for key in {'robot', 'scene', 'package'} - overrides.keys():
+            overrides[key] = None
+    for key, value in [('output', config.xml_output if args.command == 'generate' else config.json_output),
+                       ('save', config.save), ('library', config.scenario_options.library)]:
+        if hasattr(args, key) and key not in args._explicit and value is not None:
+            setattr(args, key, value)
+    return replace(base, **overrides)
+
+
 def selected_preset(args, *, robot_path=None):
     from .services import ScenarioOptions, configure_scenario
-    result = configure_scenario(ScenarioOptions.from_mapping(vars(args)), robot_path=robot_path)
+    options = _configured_options(args)
+    result = configure_scenario(options, robot_path=robot_path)
     for warning in result.warnings:
         print(f"Warning: {warning}", file=sys.stderr)
-    _report_footprint(result.preset, result.footprint, manual=args.robot_radius is not None)
+    _report_footprint(result.preset, result.footprint, manual=options.robot_radius is not None)
     return result.preset
 
 
 def worker_request(args):
     from .execution import RunOptions, prepare_run
-    request = prepare_run(RunOptions.from_mapping(vars(args)))
+    options = _configured_options(args, run=True)
+    request = prepare_run(options)
     for warning in request.warnings:
         print(f"Warning: {warning}", file=sys.stderr)
     if request.preset:
-        _report_footprint(request.preset, request.footprint, manual=args.robot_radius is not None)
+        _report_footprint(request.preset, request.footprint, manual=options.robot_radius is not None)
     if request.run_directory:
         print(f"Full ZIP outputs: {request.run_directory / 'experiment'}")
     return request.worker_request()
@@ -249,6 +336,8 @@ from .interfaces import require_gui, preview_scenario as preview
 
 
 def execute(args, shell=None):
+    if args.command in ("generate", "scenario", "preview", "run") and not getattr(args, "config", None):
+        raise ValueError("This command requires --config experiment.toml. See docs/configuration.md; optional CLI flags override file values.")
     if args.gui:
         if args.command:
             raise ValueError("Use --gui without a CLI command.")
@@ -282,7 +371,9 @@ def execute(args, shell=None):
     elif args.command == "validate":
         from .services import validate_input
         result = validate_input(args.path, menagerie=args.menagerie)
-        if result.kind == "package":
+        if result.kind == "config":
+            print(f"Valid TOML configuration schema: {result.path} (generation/run preparation checks compatibility and ranges)")
+        elif result.kind == "package":
             print(f"Valid package: {result.name} ({result.mode}); SHA-256: {result.digest}")
         elif result.kind == "scene":
             print("Valid MuJoCo scene")

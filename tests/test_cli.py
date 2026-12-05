@@ -16,7 +16,10 @@ class CliTests(unittest.TestCase):
     def invoke(self, *arguments):
         output = io.StringIO()
         with redirect_stdout(output), redirect_stderr(output):
-            code = cli.main(list(arguments))
+            arguments = list(arguments)
+            if arguments and arguments[0] in ("generate", "run", "scenario", "preview"):
+                arguments += ["--config", str(Path(__file__).parent / "fixtures/defaults.toml")]
+            code = cli.main(arguments)
         return code, output.getvalue()
 
     def test_no_arguments_print_help_without_tty(self):
@@ -113,10 +116,10 @@ class CliTests(unittest.TestCase):
         shell = cli.SimulationShell()
         shell.process = Mock()
         with patch.object(cli, 'stop_worker') as stop, redirect_stderr(io.StringIO()):
-            shell.default('run --robot /missing/robot.xml')
+            shell.default(f'run --config {Path(__file__).parent / "fixtures/defaults.toml"} --robot /missing/robot.xml')
             stop.assert_not_called()
         with patch.object(cli, 'start_worker') as start, patch.object(cli, 'stop_worker') as stop, redirect_stdout(io.StringIO()):
-            shell.default('run')
+            shell.default(f'run --config {Path(__file__).parent / "fixtures/defaults.toml"}')
             stop.assert_called_once()
             start.assert_called_once()
             shell.do_restart('')

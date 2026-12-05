@@ -128,6 +128,19 @@ def static_objects_stage(context):
         )
 
 
+def dynamic_objects_stage(context):
+    """Initial mocap cylinders; their policies belong to the managed runtime."""
+    import mujoco
+    from ..scenarios.dynamic import dynamic_objects, obstacle_controller
+    for index, obj in enumerate(dynamic_objects(context.scenario)):
+        body = context.spec.worldbody.add_body(name=f'dynamic_obstacle_{index}',
+            mocap=True,pos=[obj.x,obj.y,obj.height/2],
+            quat=[math.cos(obj.heading/2),0,0,math.sin(obj.heading/2)])
+        body.add_geom(context.default,name=f'dynamic_obstacle_geom_{index}',
+            type=mujoco.mjtGeom.mjGEOM_CYLINDER,size=[obj.radius,obj.height/2,0],
+            rgba=([.15,.7,.25,1] if obstacle_controller(context.scenario.dynamics,obj)=='go-stop' else [.85,.2,.12,1]),contype=1,conaffinity=1)
+
+
 def lighting_stage(context):
     import mujoco
 
@@ -159,7 +172,7 @@ def lighting_stage(context):
 class GenerationPipeline:
     """Ordered stages; append future obstacle stages after ground and walls."""
 
-    stages: tuple[GenerationStage, ...] = (ground_stage, walls_stage, static_objects_stage, lighting_stage)
+    stages: tuple[GenerationStage, ...] = (ground_stage, walls_stage, static_objects_stage, dynamic_objects_stage, lighting_stage)
 
     def build(self, spec, scenario):
         import mujoco

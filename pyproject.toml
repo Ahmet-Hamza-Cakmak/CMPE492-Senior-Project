@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "navprobe"
-version = "0.1.0a2"
+version = "0.1.0a3"
 description = "Randomized navigation scenarios and simulation testing for mobile robots"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{name = "Ahmet-Hamza-Cakmak"}]
 license = "MIT AND Apache-2.0"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "src/navprobe/assets/google_robot/LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "src/navprobe/assets/google_robot/LICENSE", "src/navprobe/assets/tiago_robot/LICENSE"]
 keywords = ["robotics", "navigation", "simulation", "randomized-testing", "mujoco", "scenic"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -21,7 +21,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Software Development :: Testing",
 ]
-dependencies = ["numpy>=1.24", "mujoco>=3.3.5,<4", "shapely>=2,<3"]
+dependencies = ['tomli>=2; python_version < "3.11"', "numpy>=1.24", "mujoco>=3.3.5,<4", "shapely>=2,<3"]
 
 [project.urls]
 Homepage = "https://github.com/Ahmet-Hamza-Cakmak/CMPE492-Senior-Project"

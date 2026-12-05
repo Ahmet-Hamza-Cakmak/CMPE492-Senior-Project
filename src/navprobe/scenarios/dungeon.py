@@ -10,6 +10,7 @@ from shapely.ops import unary_union
 
 from . import Terrain
 from .objects import StaticObjectSettings, StaticBox
+from .dynamic import DynamicObstacleSettings, DynamicObstacle
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,8 @@ class DungeonScenario:
     terrain: Terrain = Terrain()
     objects: StaticObjectSettings = StaticObjectSettings()
     static_objects: tuple[StaticBox, ...] | None = None
+    dynamics: DynamicObstacleSettings = DynamicObstacleSettings()
+    dynamic_objects: tuple[DynamicObstacle, ...] | None = None
 
     def __post_init__(self):
         for name in ('map_width', 'map_height', 'room_min', 'room_max', 'width', 'line_width'):
@@ -77,9 +80,8 @@ class DungeonScenario:
             raise ValueError('Concrete static objects must be an immutable tuple.')
         # Eager validation ensures GUI and CLI reject infeasible requests alike.
         dungeon_layout(self)
-        if self.static_objects is not None:
-            from .dungeon_population import validate_objects
-            validate_objects(self, self.static_objects)
+        from .objects import validate_population
+        validate_population(self)
 
     @property
     def closed(self):

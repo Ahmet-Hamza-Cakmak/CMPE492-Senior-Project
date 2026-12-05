@@ -43,6 +43,11 @@ QTableWidget { background: white; alternate-background-color: #f5f8f6; border: 1
     selection-color: #233b3b; }
 QHeaderView::section { background: #edf4f0; padding: 8px; border: none; font-weight: 600; }
 QCheckBox { spacing: 8px; }
+QMessageBox { background: #26313b; }
+QMessageBox QLabel { color: #ffffff; background: transparent; }
+QMessageBox QTextEdit, QMessageBox QPlainTextEdit { background: #1d252d; color: #ffffff; }
+QMessageBox QPushButton { background: #394957; color: #ffffff; border: 1px solid #718393; }
+QMessageBox QPushButton:hover { background: #4b6072; }
 """
 
 
@@ -67,6 +72,7 @@ class ScenarioWindow(QMainWindow):
         self.current_category = "corridors"
         self.catalog = []
         self.loop_shape = "circle"
+        self.config_run_directory = None
         self.last_run_directory = None
         self.last_error_output = ""
         self.setWindowTitle("NavProbe · Scenario studio")
@@ -87,6 +93,10 @@ class ScenarioWindow(QMainWindow):
         subtitle = QLabel("Choose a robot, shape a track, and run your experiment.")
         subtitle.setObjectName("muted")
         layout.addWidget(subtitle)
+        self.load_config_button = QPushButton("Load TOML configuration… (optional)")
+        self.load_config_button.setToolTip("Load scenario and execution settings; normal widget editing needs no configuration file. Output paths in TOML do not trigger exports.")
+        self.load_config_button.clicked.connect(self.import_config)
+        layout.addWidget(self.load_config_button)
         self.source_choice = QComboBox()
         self.source_choice.addItem("Built-in experiments / generated tracks", "generated")
         self.source_choice.addItem("Import MuJoCo scene XML", "scene")
@@ -105,7 +115,7 @@ class ScenarioWindow(QMainWindow):
         scene_layout.addLayout(scene_row)
         scene_note = QLabel("Loads the complete scene, including any robots already in it. Keep its referenced assets "
                             "and includes in place. No additional robot or generated track is added. "
-                            "Automatic line following is unavailable; use the viewer's actuator controls where provided.")
+                            "Automatic line following is unavailable; use the viewer's actuator controls where provided. Generated cylinders stay at their initial poses in XML; load a scenario JSON/TOML to execute bounce motion.")
         scene_note.setWordWrap(True)
         scene_layout.addWidget(scene_note)
         self.scene_card.hide()
@@ -164,8 +174,9 @@ class ScenarioWindow(QMainWindow):
         robot_layout.addWidget(self.auto_follow)
         navigation_form = QFormLayout()
         self.navigation_choice = QComboBox()
-        for label, value in (("Automatic (A* on supported flat maps)", "auto"),
-                             ("Follow reference line", "line"), ("Grid A* (simple robot, flat ground)", "astar")):
+        for label, value in (("Automatic (robot-specific navigation)", "auto"),
+                             ("Follow reference line", "line"), ("Grid A* (simple robot, flat ground)", "astar"),
+                             ("A* + sensor DWA (TIAGo, flat ground)", "dwa")):
             self.navigation_choice.addItem(label, value)
         self.grid_resolution = QDoubleSpinBox()
         self.grid_resolution.setRange(.05, 2)
@@ -182,6 +193,8 @@ class ScenarioWindow(QMainWindow):
         self.simulation_speed.setSingleStep(1)
         self.simulation_speed.setValue(1)
         self.simulation_speed.setSuffix(" ×")
+        self.simulation_speed.setToolTip("Requested playback rate; limited by physics/controller cost. Restart the simulation to apply a changed value.")
+        self.simulation_speed.valueChanged.connect(self._playback_changed)
         navigation_form.addRow("Controller", self.navigation_choice)
         navigation_form.addRow("A* grid spacing", self.grid_resolution)
         navigation_form.addRow("Navigation clearance", self.navigation_clearance)
@@ -295,10 +308,44 @@ class ScenarioWindow(QMainWindow):
         self.object_placement.addItem("Keep baseline route clear", "clear-route")
         self.object_placement.currentIndexChanged.connect(self._edited)
         object_form.addRow("Object placement", self.object_placement)
-        object_note = QLabel("Static boxes use Scenic on every layout. Navigation mode targets the route while preserving access to mission anchors; clear-route protects the baseline. Enlarge narrow tracks if boxes cannot fit. Flat populated tracks use A* with the simple robot; line following does not avoid boxes. Finish editing to update; 0 disables objects.")
+        object_note = QLabel("Static boxes use Scenic on every layout. Navigation mode targets the route while preserving access to mission anchors; clear-route protects the baseline. Enlarge narrow tracks if boxes cannot fit. Flat populated tracks use A* with the simple robot or sensor DWA with TIAGo; line following does not avoid boxes. Finish editing to update; 0 disables objects.")
         object_note.setWordWrap(True)
         object_form.addRow(object_note)
         scenario_layout.addWidget(self.object_panel)
+        self.dynamic_panel = QFrame()
+        dynamic_form = QFormLayout(self.dynamic_panel)
+        self.dynamic_controller = QComboBox()
+        self.dynamic_controller.addItem("Bounce with bounded variation", "bounce")
+        self.dynamic_controller.addItem("Go and stop randomly (green)", "go-stop")
+        self.dynamic_controller.addItem("Random mix (50% bounce / 50% go-stop)", "mixed")
+        self.dynamic_controller.currentIndexChanged.connect(self._edited)
+        dynamic_form.addRow("Dynamic controller", self.dynamic_controller)
+        self.dynamic_fields = {}
+        for key, label, default in (
+            ("count", "Moving cylinders (0–30)", "0"),
+            ("seed", "Dynamic placement seed", "42"),
+            ("motion_seed", "Motion seed", "42"),
+            ("go_min", "Go min duration (simulation s)", "1"),
+            ("go_max", "Go max duration (simulation s)", "4"),
+            ("stop_min", "Stop min duration (simulation s)", "0.5"),
+            ("stop_max", "Stop max duration (simulation s)", "2"),
+            ("radius", "Cylinder radius (m)", "0.25"),
+            ("height", "Cylinder height (m)", "0.5"),
+            ("clearance", "Dynamic clearance (m)", "0.1"),
+            ("speed", "Initial speed (m/s)", "0.35"),
+            ("min_speed", "Minimum speed (m/s)", "0.1"),
+            ("max_speed", "Maximum speed (m/s)", "0.8"),
+            ("angle_jitter", "Bounce angle variation (%)", "10"),
+            ("speed_jitter", "Bounce speed variation (%)", "10"),
+        ):
+            field = QLineEdit(default)
+            field.editingFinished.connect(self._edited)
+            self.dynamic_fields[key] = field
+            dynamic_form.addRow(label, field)
+        dynamic_note = QLabel("Flat layouts only. Go-stop cylinders are green; each move/pause duration is sampled at runtime within its min/max bounds (simulation seconds). Scenic samples initial positions/headings after static boxes. Cylinders bounce off boundaries/boxes and other cylinders. Robot impacts use actual contact, without a protective buffer, and count regardless of fault; motion is prescribed. Variation is relative to incoming speed/reflected incidence angle. Exported XML shows initial positions; run a scenario for motion. The controller receives current agent positions, not their policies.")
+        dynamic_note.setWordWrap(True)
+        dynamic_form.addRow(dynamic_note)
+        scenario_layout.addWidget(self.dynamic_panel)
         self.maze_panel = QFrame()
         maze_form = QFormLayout(self.maze_panel)
         self.maze_algorithm = QComboBox()
@@ -384,6 +431,12 @@ class ScenarioWindow(QMainWindow):
         self.terrain_mode.currentIndexChanged.connect(self._terrain_changed)
         for widget in (self.terrain_height, self.terrain_spacing, self.terrain_resolution, self.terrain_seed):
             widget.valueChanged.connect(self._edited)
+        self.telemetry = QLabel("Live monitoring: waiting for simulation")
+        self.telemetry.setTextFormat(Qt.TextFormat.PlainText)
+        self.telemetry.setWordWrap(True)
+        right.addWidget(self.telemetry)
+        self._monitor_buffer=""
+        self._last_monitor_snapshot=None
         self.status = QLabel("Ready")
         self.status.setWordWrap(True)
         right.addWidget(self.status)
@@ -399,6 +452,7 @@ class ScenarioWindow(QMainWindow):
         self.process = QProcess(self)
         self.process.started.connect(self._send_scenario)
         self.process.readyReadStandardError.connect(self._read_errors)
+        self.process.readyReadStandardOutput.connect(self._read_monitoring)
         self.process.finished.connect(self._simulation_finished)
         self.process.errorOccurred.connect(self._process_error)
         self.robot_choice.currentIndexChanged.connect(self._robot_selected)
@@ -471,7 +525,8 @@ class ScenarioWindow(QMainWindow):
         self.robot_choice.blockSignals(False)
         self.auto_follow.setEnabled(example is not None)
         self.auto_follow.setChecked(example is not None)
-        self.robot_note.setText("Ideal geometric tracking · bundled robot controller" if example else
+        self.robot_note.setText("Known-map A* + laser/sonar DWA · flat ground · use 2 m passages or wider" if example and example.key == "tiago_robot" else
+                                "Ideal geometric tracking · bundled robot controller" if example else
                                 "Custom model · manual controls. Start at the origin, facing +X, on z=0.")
         self.refresh()
 
@@ -547,6 +602,10 @@ class ScenarioWindow(QMainWindow):
         self.object_placement.setCurrentIndex(self.object_placement.findData(preset.scenario.objects.placement))
         for key, field in self.object_fields.items():
             field.setText(str(getattr(preset.scenario.objects, key)))
+        self.dynamic_controller.setCurrentIndex(self.dynamic_controller.findData(preset.scenario.dynamics.controller))
+        for key, field in self.dynamic_fields.items():
+            value = getattr(preset.scenario.dynamics,key)
+            field.setText(str(value*100 if key.endswith('jitter') else value))
         self.width.setText(str(preset.scenario.width))
         self.line_width.setText(str(preset.scenario.line_width))
         if maze:
@@ -612,15 +671,27 @@ class ScenarioWindow(QMainWindow):
         from ..services import ScenarioOptions, configure_scenario
         base = self._base_scenario()
         loaded = getattr(self, "_loaded_scenario", None)
-        if loaded is not None and replace(loaded, objects=base.objects, static_objects=None) == base:
+        if loaded is not None and replace(loaded, objects=base.objects, static_objects=None, dynamics=base.dynamics, dynamic_objects=None) == base:
             base = loaded
         try:
             values = {key: int(field.text()) if key in ("count", "seed") else float(field.text())
                       for key, field in self.object_fields.items()}
         except ValueError as exc:
             raise ValueError(f"Invalid static object settings: {exc}") from exc
+        try:
+            dynamic = {key: int(field.text()) if key in ('count','seed','motion_seed') else float(field.text())
+                       for key,field in self.dynamic_fields.items()}
+        except ValueError as exc:
+            raise ValueError(f"Invalid dynamic obstacle settings: {exc}") from exc
         automatic = self.automatic_footprint.isChecked()
         options = ScenarioOptions(scenario=base,
+            dynamic_objects=dynamic['count'], dynamic_seed=dynamic['seed'],motion_seed=dynamic['motion_seed'],
+            dynamic_controller=self.dynamic_controller.currentData(),
+            dynamic_go_min=dynamic['go_min'], dynamic_go_max=dynamic['go_max'], dynamic_stop_min=dynamic['stop_min'], dynamic_stop_max=dynamic['stop_max'],
+            dynamic_radius=dynamic['radius'],
+            dynamic_height=dynamic['height'],dynamic_clearance=dynamic['clearance'],dynamic_speed=dynamic['speed'],
+            dynamic_min_speed=dynamic['min_speed'],dynamic_max_speed=dynamic['max_speed'],
+            bounce_angle_jitter=dynamic['angle_jitter']/100,bounce_speed_jitter=dynamic['speed_jitter']/100,
             static_objects=values["count"], object_seed=values["seed"],
             object_min_size=values["min_size"], object_max_size=values["max_size"],
             object_height=values["height"], object_clearance=values["clearance"],
@@ -667,6 +738,10 @@ class ScenarioWindow(QMainWindow):
                                         float(self.table.item(row, 1).text()))
                               for row in range(self.table.rowCount())),
                         float(self.width.text()), float(self.line_width.text()), terrain)
+
+    def _playback_changed(self, *_):
+        if hasattr(self,"process") and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.status.setText("Playback speed changed. Restart the simulation to apply it; achieved speed depends on computation time.")
 
     def _edited(self, *_):
         if not self.loading:
@@ -716,6 +791,8 @@ class ScenarioWindow(QMainWindow):
             self.summary.setText(self.summary.text() + f" · {scenario.objects.count} boxes")
         running = self.process.state() != QProcess.ProcessState.NotRunning
         self.launch_button.setEnabled(True)
+        if scenario.dynamics.count:
+            self.summary.setText(self.summary.text() + f" · {scenario.dynamics.count} moving cylinders")
         self.launch_button.setText("Restart with selected scenario" if running else "Open MuJoCo simulation")
         self.save_button.setEnabled(True)
         self.status.setText("MuJoCo is running the previous launch. Click Restart to apply the selected scenario." if running else
@@ -743,6 +820,61 @@ class ScenarioWindow(QMainWindow):
             self.status.setText(f"Scenic sample, seed {seed} · flat ground · shared corridor width. Save to library to keep it.")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Cannot sample Scenic scenario", str(exc))
+
+    def import_config(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Load experiment configuration", "", "TOML (*.toml)")
+        if not path or not self._discard_edits():
+            return
+        try:
+            self.apply_config(path)
+        except (ValueError, OSError, TypeError) as exc:
+            QMessageBox.warning(self, "Cannot load configuration", str(exc))
+
+    def apply_config(self, path):
+        """Load through the shared schema; never execute controllers or export files."""
+        from dataclasses import replace
+        from ..configuration import load_config
+        from ..execution import prepare_run
+        config = load_config(path)
+        # Inspection is permitted; loading a file does not approve Python execution.
+        request = prepare_run(replace(config.run_options, trust_package=bool(config.run_options.package)))
+        options = config.run_options
+        # Reject settings the widgets cannot represent instead of silently clamping.
+        for field, widget in (("grid_resolution", self.grid_resolution),
+                              ("navigation_clearance", self.navigation_clearance),
+                              ("simulation_speed", self.simulation_speed),
+                              ("footprint_margin", self.footprint_margin)):
+            value = getattr(options, field)
+            if value is not None and not widget.minimum() <= value <= widget.maximum():
+                raise ValueError(f"{field}={value} is outside the GUI range {widget.minimum()}–{widget.maximum()}; use the Python API or CLI.")
+        self.loading = True
+        source = "scene" if request.scene_path else "robot" if request.package_mode == "robot" else "full" if request.package_path else "generated"
+        self.source_choice.setCurrentIndex(self.source_choice.findData(source))
+        if request.robot_path:
+            self.robot_path.setText(str(request.robot_path))
+        if request.scene_path:
+            self.scene_path.setText(str(request.scene_path))
+        if request.package_path:
+            self.package_path.setText(str(request.package_path))
+        self.menagerie_path.setText(str(options.menagerie or ""))
+        self.config_run_directory = options.run_directory
+        if request.preset:
+            self._add_preset(request.preset, "TOML")
+        self.loading = True
+        self.auto_follow.setChecked(request.automatic)
+        self.navigation_choice.setCurrentIndex(self.navigation_choice.findData(options.navigation or "auto"))
+        self.grid_resolution.setValue(options.grid_resolution if options.grid_resolution is not None else .25)
+        self.navigation_clearance.setValue(options.navigation_clearance if options.navigation_clearance is not None else 0)
+        self.simulation_speed.setValue(options.simulation_speed)
+        self.automatic_footprint.setChecked(options.robot_radius is None)
+        self.object_fields["robot_radius"].setEnabled(options.robot_radius is not None)
+        self.footprint_margin.setValue(options.footprint_margin if options.footprint_margin is not None else .05)
+        self.footprint_body.setText(options.robot_body or "")
+        self.loading = False
+        self.dirty = False
+        self._source_changed()
+        self.refresh()
+        self.status.setText(f"Loaded {config.path.name} · edit settings normally; exports remain explicit.")
 
     def import_scenario(self):
         path, _ = QFileDialog.getOpenFileName(self, "Import scenario", "", "Scenario JSON (*.json)")
@@ -796,7 +928,8 @@ class ScenarioWindow(QMainWindow):
                     options = RunOptions(package=package_path, scenario=preset,
                         robot_radius=preset.scenario.objects.robot_radius if preset else None,
                         menagerie=self.menagerie_path.text() or None, trust_package=True,
-                        approved_sha256=experiment.digest)
+                        approved_sha256=experiment.digest,
+                        run_directory=self.config_run_directory if experiment.mode == "standalone" else None)
             elif source == "scene":
                 options = RunOptions(scene=self.scene_path.text())
             else:
@@ -808,6 +941,8 @@ class ScenarioWindow(QMainWindow):
                     grid_resolution=self.grid_resolution.value() if automatic and self.grid_resolution.value() != .25 else None,
                     navigation_clearance=(self.navigation_clearance.value() or None) if automatic else None,
                     simulation_speed=self.simulation_speed.value())
+            from dataclasses import replace
+            options = replace(options, simulation_speed=self.simulation_speed.value())
             request = prepare_run(options)
             command, pending_scenario = request.worker_request()
             executable, arguments = command[0], command[1:]
@@ -822,9 +957,12 @@ class ScenarioWindow(QMainWindow):
                 self.status.setText("MuJoCo is still stopping. Try restarting again in a moment.")
                 return
         self.last_run_directory = run_directory
+        self._monitor_buffer=""
+        self._last_monitor_snapshot=None
+        self.telemetry.setText("Live monitoring: starting…")
         self.pending_scenario = pending_scenario
         self.process.setProgram(executable)
-        self.process.setArguments(arguments)
+        self.process.setArguments([*arguments,"--monitor-json"])
         self.last_error_output = ""
         self.stopping = False
         self.launch_button.setEnabled(False)
@@ -836,6 +974,27 @@ class ScenarioWindow(QMainWindow):
         self.process.write(self.pending_scenario)
         self.process.closeWriteChannel()
         self.refresh()
+
+    def _read_monitoring(self):
+        import json
+        from ..monitoring import MonitoringSnapshot,BodyTelemetry,format_monitoring
+        self._monitor_buffer+=bytes(self.process.readAllStandardOutput()).decode('utf-8',errors='replace')
+        while '\n' in self._monitor_buffer:
+            line,self._monitor_buffer=self._monitor_buffer.split('\n',1)
+            if not line.startswith('NAVPROBE_MONITOR '):
+                continue
+            try:
+                values=json.loads(line[len('NAVPROBE_MONITOR '):])
+                if values['robot']:
+                    values['robot']=BodyTelemetry(**values['robot'])
+                values['dynamic_obstacles']=tuple(BodyTelemetry(**obj) for obj in values['dynamic_obstacles'])
+                snapshot=MonitoringSnapshot(**values)
+                self._last_monitor_snapshot=snapshot
+                text=format_monitoring(snapshot,include_obstacles=True)
+                self.telemetry.setText(text)
+            except (ValueError,KeyError,TypeError):
+                continue
+        self._monitor_buffer=self._monitor_buffer[-65536:]
 
     def _read_errors(self):
         self.last_error_output = (self.last_error_output +
@@ -849,12 +1008,28 @@ class ScenarioWindow(QMainWindow):
 
     def _simulation_finished(self, code, status):
         self._read_errors()
+        self._read_monitoring()
         self.stop_button.setEnabled(False)
         self.refresh()
         if self.last_run_directory and self.last_run_directory.is_dir():
             self.status.setText(f"Experiment files and outputs kept in {self.last_run_directory / 'experiment'}")
-        if code != 0 and not self.stopping:
-            QMessageBox.warning(self, "Simulation error", self.last_error_output or "MuJoCo closed unexpectedly.")
+        failed=code != 0 or status == QProcess.ExitStatus.CrashExit
+        if failed:
+            self.telemetry.setText(self.telemetry.text()+"\nSimulation error" if not self.stopping else self.telemetry.text()+"\nInterrupted")
+        if failed and not self.stopping:
+            kind="crashed" if status == QProcess.ExitStatus.CrashExit else "exited unsuccessfully"
+            message=f"MuJoCo worker {kind} (exit code {code})."
+            snapshot=getattr(self,"_last_monitor_snapshot",None)
+            if snapshot is not None:
+                message+=f"\nLast measurements: {snapshot.status}, simulation time {snapshot.elapsed_time:.2f} s."
+            output=self.last_error_output.strip()
+            if output:
+                message+="\n\nWorker stderr (may include unrelated startup warnings):\n"+output
+            else:
+                message+="\nNo diagnostic output was captured."
+            if output and "libdecor" in output and "Cannot run simulation:" not in output:
+                message+="\n\nThe libdecor lines concern window decorations and do not identify the cause of this exit."
+            QMessageBox.warning(self, "Simulation error", message)
 
     def stop_simulation(self):
         self.stopping = True

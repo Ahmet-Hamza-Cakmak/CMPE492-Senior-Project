@@ -1,0 +1,38 @@
+version = 1
+
+[scenario]
+maze = true
+maze_algorithm = "prim"
+maze_rows = 3
+maze_columns = 4
+cell_size = 4.0
+width = 3.0
+layout_seed = 7
+static_objects = 0
+# Scenic initial placement and travel headings; independent of layout/motion seeds.
+dynamic_objects = 4
+dynamic_seed = 7
+motion_seed = 11
+dynamic_controller = "go-stop"
+dynamic_go_min = 1.0
+dynamic_go_max = 4.0
+dynamic_stop_min = 0.5
+dynamic_stop_max = 2.0
+dynamic_radius = 0.25
+dynamic_height = 0.5
+dynamic_clearance = 0.1
+dynamic_speed = 0.35
+dynamic_min_speed = 0.15
+dynamic_max_speed = 0.7
+# Fractions: 0.05 = up to +/-5%, 0.1 = up to +/-10% per reflection.
+bounce_angle_jitter = 0.1
+bounce_speed_jitter = 0.1
+
+[run]
+robot = "tiago_robot"
+navigation = "dwa"
+simulation_speed = 2.0
+
+[output]
+xml = "dynamic-go-stop.xml"
+json = "dynamic-go-stop.json"

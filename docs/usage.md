@@ -2,6 +2,11 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
+CLI generation and execution require TOML configuration. The flag examples here
+use `defaults.toml` containing `version = 1`; explicit flags override it.
+See [TOML configuration](configuration.md) for the recommended file-based workflow.
+GUI configuration remains available without a file.
+
 Commands and source paths assume the repository root unless stated otherwise.
 
 ## Python access
@@ -40,19 +45,20 @@ Use `--help` or `run --help` for all options. Commands work both inside the
 ```bash
 navprobe list robots
 navprobe list presets
-navprobe run --preset 05_circle --robot simple_robot
-navprobe run --loop figure_eight --radius 3 --robot google_robot --no-auto-follow
-navprobe run --corridor 2 0 --corridor 1.5 90 --width 0.8
-navprobe run --scenario my-track.json --terrain random --height 0.003 --seed 42
-navprobe run --robot /path/to/robot.xml --scenario my-track.json
-navprobe run --scene /path/to/scene.xml
+navprobe run --config defaults.toml --preset 05_circle --robot simple_robot
+navprobe run --config defaults.toml --loop figure_eight --radius 3 --robot google_robot --no-auto-follow
+navprobe run --config defaults.toml --corridor 2 0 --corridor 1.5 90 --width 0.8
+navprobe run --config defaults.toml --scenario my-track.json --terrain random --height 0.003 --seed 42
+navprobe run --config defaults.toml --robot /path/to/robot.xml --scenario my-track.json
+navprobe run --config defaults.toml --scene /path/to/scene.xml
 ```
 
 Preset selectors accept an exact display name (quoted if it contains spaces) or the
 file stem shown by `list presets`. Built-in and saved presets are both available.
 Custom robots default to manual controls; registered robots default to automatic
 driving (A* for the simple robot on flat dungeons, mazes, and populated
-corridors/loops; line following otherwise). `--auto-follow` and `--no-auto-follow` override that default for
+corridors/loops; A* + sensor DWA for TIAGo on flat layouts; line following for
+the remaining supported combinations). `--auto-follow` and `--no-auto-follow` override that default for
 registered robots. All dimensions, including terrain `--height`, use **metres**;
 turns use degrees. Repeat `--corridor LENGTH TURN` for each section, starting with
 a zero turn. Use `--spacing`, `--resolution`, `--line-width`, and `--radius` to
@@ -62,10 +68,10 @@ then explicit options override them.
 Inspect, edit, export, import into the library, and preview scenarios:
 
 ```bash
-navprobe scenario --loop circle --radius 3 --name "My circuit" --output my-track.json
-navprobe scenario --scenario my-track.json --name "Saved circuit" --save
-navprobe scenario --scenario my-track.json --width 1
-navprobe preview --scenario my-track.json
+navprobe scenario --config defaults.toml --loop circle --radius 3 --name "My circuit" --output my-track.json
+navprobe scenario --config defaults.toml --scenario my-track.json --name "Saved circuit" --save
+navprobe scenario --config defaults.toml --scenario my-track.json --width 1
+navprobe preview --config defaults.toml --scenario my-track.json
 navprobe validate my-track.json
 navprobe validate /path/to/scene.xml
 navprobe validate /path/to/experiment.zip
@@ -80,9 +86,9 @@ ZIP modes are detected automatically. Validation does not execute their Python c
 Execution requires explicit trust, just as in the editor:
 
 ```bash
-navprobe run --package robot.zip --preset 05_circle --trust-package
-navprobe run --package full-experiment.zip --trust-package
-navprobe run --package full-experiment.zip --menagerie /path/to/mujoco_menagerie --trust-package
+navprobe run --config defaults.toml --package robot.zip --preset 05_circle --trust-package
+navprobe run --config defaults.toml --package full-experiment.zip --trust-package
+navprobe run --config defaults.toml --package full-experiment.zip --menagerie /path/to/mujoco_menagerie --trust-package
 ```
 
 Only robot ZIPs accept generated-track options. Full experiments and standalone
@@ -92,7 +98,7 @@ outputs at a chosen location. Imported Python has access to your files and netwo
 the simulation worker is a separate process, not a security sandbox.
 
 In the interactive prompt, `run ...` starts the worker and returns control immediately.
-Use `status`, `stop`, and `restart` to manage it. `restart --preset 05_circle` replaces
+Use `status`, `stop`, and `restart` to manage it. `restart --config defaults.toml --preset 05_circle` replaces
 the run configuration; `restart` alone repeats the last request. A new `run ...`
 validates its inputs before stopping the previous worker. `exit`, Ctrl+D, or Ctrl+C
 at the prompt stops the worker and exits. Blank input does not repeat commands.
@@ -132,11 +138,11 @@ The CLI can build the existing ground and wall structures and export an
 **environment-only** MuJoCo scene without starting Qt, a viewer, or a simulation:
 
 ```bash
-python -m navprobe generate --corridor 2 0 --corridor 1.5 90 --terrain flat --output scene.xml
-python -m navprobe generate --loop circle --radius 2 --terrain waves --height 0.02 --output waves.xml
-python -m navprobe generate --preset 04_zigzag --terrain random --seed 7 --output bumps.xml
+python -m navprobe generate --config defaults.toml --corridor 2 0 --corridor 1.5 90 --terrain flat --output scene.xml
+python -m navprobe generate --config defaults.toml --loop circle --radius 2 --terrain waves --height 0.02 --output waves.xml
+python -m navprobe generate --config defaults.toml --preset 04_zigzag --terrain random --seed 7 --output bumps.xml
 python -m navprobe validate scene.xml
-python -m navprobe run --scene scene.xml
+python -m navprobe run --config defaults.toml --scene scene.xml
 ```
 
 `generate` accepts the same preset, scenario JSON, corridor, loop, width, and terrain
@@ -155,14 +161,20 @@ for inspection using the existing scene-loading workflow. To run a bundled robot
 with automatic following, use the same generation options with `run` instead:
 
 ```bash
-python -m navprobe run --preset 04_zigzag --terrain random --seed 7 --robot simple_robot
+python -m navprobe run --config defaults.toml --preset 04_zigzag --terrain random --seed 7 --robot simple_robot
 ```
 
 Both CLI generation and the existing GUI/robot workflow use the ordered pipeline
 in `simulation/generation.py`: ground and road markings, terrain-aware walls,
-optional static objects for all layouts, then lighting. A `GenerationContext` carries the MuJoCo spec, scenario, defaults,
+optional static objects, optional dynamic cylinders for flat layouts, then lighting. A `GenerationContext` carries the MuJoCo spec, scenario, defaults,
 and generated terrain (including elevation queries). `GenerationPipeline` accepts
 an ordered tuple of stage callables. Static boxes use a shared stage after
-walls; future object types and dynamic agents can extend the same interface. Existing presets and scenario JSON remain
+walls; a subsequent stage adds the initial dynamic-cylinder bodies. The managed
+runtime supplies bounce motion; XML alone contains only initial poses. Existing presets and scenario JSON remain
 compatible; save the scenario JSON alongside an export when you want to retain
 editable generation parameters.
+
+Playback speed is a requested wall-clock pacing multiplier, limited by physics
+and controller work. It never changes the physics timestep or robot speed.
+The live monitor shows requested versus achieved rates. In the editor, restart
+the simulation after changing **Simulation playback** to apply the value.

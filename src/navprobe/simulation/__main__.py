@@ -20,9 +20,10 @@ def main():
     parser.add_argument("--menagerie")
     parser.add_argument("--run-directory")
     parser.add_argument("--auto-follow", action="store_true")
-    parser.add_argument("--navigation", choices=("auto", "line", "astar"), default="auto")
+    parser.add_argument("--navigation", choices=("auto", "line", "astar", "dwa"), default="auto")
     parser.add_argument("--grid-resolution", type=float, default=.25)
     parser.add_argument("--navigation-clearance", type=float)
+    parser.add_argument("--monitor-json", action="store_true")
     parser.add_argument("--simulation-speed", type=float, default=1.)
     args = parser.parse_args()
     def stop_worker(signum, frame):
@@ -64,7 +65,17 @@ def main():
             package_mode=mode, approved_sha256=args.approved_sha256,
             run_directory=Path(args.run_directory) if args.run_directory else None,
             automatic=args.auto_follow)
-        run_experiment(request)
+        import time
+        last_print=-float("inf")
+        def report(snapshot):
+            nonlocal last_print
+            if args.monitor_json:
+                print('NAVPROBE_MONITOR '+json.dumps(snapshot.to_dict(),allow_nan=False),flush=True)
+            elif snapshot.status != "running" or time.monotonic()-last_print>=1:
+                last_print=time.monotonic()
+                from ..monitoring import format_monitoring
+                print(format_monitoring(snapshot,include_obstacles=True),flush=True)
+        run_experiment(request,monitoring_callback=report)
     except Exception as exc:
         print(f"Cannot run simulation: {exc}", file=sys.stderr)
         return 1

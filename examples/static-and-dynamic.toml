@@ -1,0 +1,50 @@
+# Flat maze with static boxes and moving cylinders. Lengths are in metres.
+version = 1
+
+[scenario]
+maze = true
+maze_algorithm = "prim"
+maze_rows = 3
+maze_columns = 4
+cell_size = 4.0
+width = 3.0
+layout_seed = 7
+
+# Fixed boxes are placed before moving obstacles.
+static_objects = 6
+object_seed = 7
+object_min_size = 0.3
+object_max_size = 0.5
+object_height = 0.4
+object_clearance = 0.15
+object_placement = "navigation"
+
+# Total count only: each cylinder independently gets bounce (red) or go-stop (green).
+dynamic_objects = 4
+dynamic_controller = "mixed"
+dynamic_seed = 7
+motion_seed = 11
+dynamic_radius = 0.25
+dynamic_height = 0.5
+dynamic_clearance = 0.1
+dynamic_speed = 0.35
+dynamic_min_speed = 0.15
+dynamic_max_speed = 0.7
+# Move/pause duration ranges, in simulation seconds.
+dynamic_go_min = 1.0
+dynamic_go_max = 4.0
+dynamic_stop_min = 0.5
+dynamic_stop_max = 2.0
+# Relative bounce variations: 0.1 means +/-10%.
+bounce_angle_jitter = 0.1
+bounce_speed_jitter = 0.1
+
+[run]
+robot = "tiago_robot"
+navigation = "dwa"
+simulation_speed = 1.0
+
+# Output paths are relative to this TOML file; generation exports on request.
+[output]
+xml = "static-and-dynamic.xml"
+json = "static-and-dynamic.json"

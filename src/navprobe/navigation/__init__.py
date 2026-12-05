@@ -116,6 +116,8 @@ def plan_scenario(scenario, *, resolution=.25, clearance=None):
                            resolution=resolution/(2**refinement),clearance=radius)
                 break
             except ValueError as exc:
+                if 'No start-to-goal path at this navigation clearance' in str(exc):
+                    raise ValueError(f'No start-to-goal path through walls and static obstacles at navigation clearance {radius:.3f} m (generation robot radius {scenario.objects.robot_radius:.3f} m). Dynamic obstacles are excluded from this check. Widen passages, reduce/reposition static boxes, or adjust navigation clearance while retaining enough robot clearance.') from exc
                 if 'no grid path' not in str(exc) or refinement == 4:
                     raise
         points.extend(part.points if not points else part.points[1:])

@@ -40,6 +40,22 @@ class ScenarioOptions:
     room_max: float | None = None
     room_shape: str | None = None
     layout_seed: int | None = None
+    dynamic_objects: int | None = None
+    dynamic_seed: int | None = None
+    motion_seed: int | None = None
+    dynamic_controller: str | None = None
+    dynamic_go_min: float | None = None
+    dynamic_go_max: float | None = None
+    dynamic_stop_min: float | None = None
+    dynamic_stop_max: float | None = None
+    dynamic_radius: float | None = None
+    dynamic_height: float | None = None
+    dynamic_clearance: float | None = None
+    dynamic_speed: float | None = None
+    dynamic_min_speed: float | None = None
+    dynamic_max_speed: float | None = None
+    bounce_angle_jitter: float | None = None
+    bounce_speed_jitter: float | None = None
     static_objects: int | None = None
     object_seed: int | None = None
     object_min_size: float | None = None
@@ -122,12 +138,19 @@ def resolve_robot(robot=None):
 
 
 def _scenario_options(options, changes):
+    if isinstance(options, (str, Path)):
+        from .configuration import load_config
+        options = load_config(options).scenario_options
+    else:
+        from .configuration import ExperimentConfig
+        if isinstance(options, ExperimentConfig):
+            options = options.scenario_options
     if options is None:
         options = ScenarioOptions()
     elif isinstance(options, (ScenarioPreset, Scenario, LoopScenario, DungeonScenario, MazeScenario)):
         options = ScenarioOptions(scenario=options)
     if not isinstance(options, ScenarioOptions):
-        raise TypeError("Expected ScenarioOptions, a scenario, or ScenarioPreset.")
+        raise TypeError("Expected a TOML path/config, ScenarioOptions, a scenario, or ScenarioPreset.")
     return replace(options, **changes) if changes else options
 
 
@@ -221,12 +244,30 @@ def configure_scenario(options=None, *, robot_path=None, **changes):
         if getattr(args, option, None) is not None}
     if object_options:
         updates["objects"] = replace(scenario.objects, **object_options)
+    moving_options = {key: getattr(args, option) for key, option in (
+        ('count','dynamic_objects'), ('seed','dynamic_seed'), ('motion_seed','motion_seed'),
+        ('controller','dynamic_controller'), ('go_min','dynamic_go_min'), ('go_max','dynamic_go_max'), ('stop_min','dynamic_stop_min'), ('stop_max','dynamic_stop_max'), ('radius','dynamic_radius'), ('height','dynamic_height'),
+        ('clearance','dynamic_clearance'), ('speed','dynamic_speed'),
+        ('min_speed','dynamic_min_speed'), ('max_speed','dynamic_max_speed'),
+        ('angle_jitter','bounce_angle_jitter'), ('speed_jitter','bounce_speed_jitter'))
+        if getattr(args,option,None) is not None}
+    if moving_options:
+        updates['dynamics'] = replace(scenario.dynamics, **moving_options)
     def placement_changed(key, value):
         if key == "objects":
             value = replace(value, robot_radius=scenario.objects.robot_radius)
         return value != getattr(scenario, key)
-    if any(placement_changed(key, value) for key, value in updates.items()):
+    if any(key != 'dynamics' and placement_changed(key, value) for key, value in updates.items()):
         updates["static_objects"] = None
+        updates["dynamic_objects"] = None
+    if 'dynamics' in updates and updates['dynamics'] != scenario.dynamics:
+        changed = {key for key in ('count','seed','radius','height','clearance','controller')
+                   if getattr(updates['dynamics'],key) != getattr(scenario.dynamics,key)}
+        if changed:
+            updates['dynamic_objects'] = None
+        elif 'dynamic_objects' not in updates and scenario.dynamic_objects is not None:
+            updates['dynamic_objects'] = tuple(replace(obj,speed=updates['dynamics'].speed)
+                if updates['dynamics'].speed != scenario.dynamics.speed else obj for obj in scenario.dynamic_objects)
     scenario = replace(scenario, **updates)
     selected_robot = robot_path or getattr(args, "robot", None)
     if selected_robot:
@@ -247,7 +288,7 @@ def configure_scenario(options=None, *, robot_path=None, **changes):
 
 
 def create_scenario(options=None, **changes):
-    """Return a prepared ScenarioPreset; see ScenarioOptions for all settings."""
+    """Prepare a scenario from a TOML path/config, ScenarioOptions, or keywords."""
     return configure_scenario(options, **changes).preset
 
 
@@ -273,9 +314,15 @@ class GeneratedEnvironment:
         return self.result.scenario
 
 
-def generate_environment(options=None, destination="scene.xml", **changes):
+def generate_environment(options=None, destination=None, **changes):
     """Configure and export an environment without opening a viewer."""
     from .generation import export_scene
+    from .configuration import ExperimentConfig, load_config
+    if isinstance(options, (str, Path)):
+        options = load_config(options)
+    if destination is None:
+        destination = options.xml_output if isinstance(options, ExperimentConfig) else None
+        destination = destination or "scene.xml"
     result = configure_scenario(options, **changes)
     return GeneratedEnvironment(export_scene(result.scenario, destination), result)
 
@@ -290,8 +337,12 @@ class ValidationResult:
 
 
 def validate_input(path, *, menagerie=None):
-    """Validate JSON/XML/ZIP data without importing a supplied Python controller."""
+    """Validate TOML schema or JSON/XML/ZIP input without running controllers."""
     path = Path(path).expanduser().resolve()
+    if path.suffix.lower() == ".toml":
+        from .configuration import load_config
+        load_config(path)
+        return ValidationResult("config", path.stem, path)
     if path.suffix.lower() == ".zip":
         from .experiments import open_package
         with open_package(path, menagerie_directory=menagerie) as experiment:

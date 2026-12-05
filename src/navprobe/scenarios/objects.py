@@ -70,3 +70,11 @@ def validate_population(scenario):
             raise ValueError('Concrete static objects must be an immutable tuple.')
         from .population import validate_objects
         validate_objects(scenario, saved)
+
+    from .dynamic import DynamicObstacleSettings, validate_dynamic
+    if not isinstance(scenario.dynamics, DynamicObstacleSettings):
+        raise ValueError('Dynamics must be DynamicObstacleSettings.')
+    if scenario.dynamics.count and scenario.terrain.mode != 'flat':
+        raise ValueError('Dynamic obstacles currently require flat ground.')
+    if scenario.dynamic_objects is not None:
+        validate_dynamic(scenario, scenario.dynamic_objects)
