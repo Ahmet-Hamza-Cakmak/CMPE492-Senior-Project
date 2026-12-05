@@ -62,7 +62,7 @@ class GenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(cli, 'start_worker') as worker:
             output = Path(directory) / 'scene.xml'
             with redirect_stdout(io.StringIO()):
-                code = cli.main(['generate', '--loop', 'figure_eight', '--terrain', 'random',
+                code = cli.main(['generate','--config',str(Path(__file__).parent/'fixtures/defaults.toml'), '--loop', 'figure_eight', '--terrain', 'random',
                                  '--seed', '8', '--output', str(output)])
             self.assertEqual(code, 0)
             worker.assert_not_called()

@@ -9,6 +9,26 @@ adapt these shared services. You do not need an argument parser or a GUI to use 
 The API is alpha. These services require NavProbe `0.1.0a2` or later; the older
 `0.1.0a1` release does not contain this complete service API.
 
+## Default: TOML configuration
+
+The development version accepts TOML paths or `load_config()` results in
+`create_scenario`, `configure_scenario`, `generate_environment`, `prepare_run`,
+`open_simulation`, `run_experiment`, and `start_simulation`:
+
+```python
+from navprobe import load_config, create_scenario, open_simulation
+
+config = load_config("experiment.toml")
+preset = create_scenario(config)
+with open_simulation(config) as session:
+    session.step(1000)
+```
+
+See [TOML configuration](configuration.md) for the schema, relative-path rules,
+outputs, and examples. This support is not in published `0.1.0a2` yet. Python
+options and direct keyword calls below remain supported. CLI configuration
+commands now require `--config`; the GUI can optionally load the same file.
+
 ## Start with the shared services
 
 ```python
@@ -37,6 +57,7 @@ save an automatic scenario archive.
 
 | Operation | Python service | Result |
 | --- | --- | --- |
+| Load TOML | `load_config(path)` | `ExperimentConfig` with shared options and explicit output destinations |
 | List robots | `list_robots()` | Tuple of registered `RobotExample` values |
 | List presets | `list_presets(library=None)` | `PresetCatalog(entries, errors)`; errors are data, not terminal warnings |
 | Configure/load/edit/sample | `create_scenario(options=None, **changes)` | Prepared `ScenarioPreset` |
@@ -80,11 +101,14 @@ adapters and deliberately ignore unrelated interface fields.
 `RunOptions` includes those fields and adds `scene`, `package`, `auto_follow`,
 `navigation`, `grid_resolution`, `navigation_clearance`, `simulation_speed`,
 `menagerie`, `run_directory`, `trust_package`, and optional `approved_sha256`.
+`navigation` accepts `auto`, `line`, `astar`, or `dwa`. TIAGo (`tiago_robot`)
+uses `auto`/`dwa` on flat generated layouts; its sensor DWA consumes a global A*
+route and live ranges. Grid/clearance options also apply to this global plan.
 Only one of `robot`, `scene`, or `package` may select an execution source. Without
 one, the simple robot is selected. `scene` and full packages reject generated
 layout overrides. Robot-only packages accept generated scenarios. `auto_follow`
 defaults on only for registered robots; explicit A* requires the simple robot on
-flat terrain. Grid/clearance overrides require A*. See [scenario parameters](scenarios.md)
+flat terrain. Grid/clearance overrides require simple-robot A* or TIAGo DWA. See [scenario parameters](scenarios.md)
 for units, limits, and defaults; the same validation applies to Python, CLI, and GUI.
 
 `configure_scenario` and `generate_environment` accept either `ScenarioOptions`
@@ -123,8 +147,7 @@ updates, and returns `data`; `reset()` restores the model's initial state and
 resets its controller. `close()` is idempotent. Context-manager exit closes the
 controller before releasing imported temporary files, even when the body raises.
 Headless stepping has no viewer pacing; `simulation_speed` affects viewer
-playback only. Runtime monitoring, dynamic agents, and automated campaigns remain
-planned; a session is an individual simulation, not a campaign/monitor service.
+playback only. Runtime monitoring is available through `session.monitoring` and `session.results`; see [monitoring](monitoring.md). Automated campaigns remain planned.
 
 Core services return Python values and do not print progress or parse terminal
 output. Invalid settings raise `ValueError` (or `TypeError` for incorrect API
@@ -337,3 +360,19 @@ the full rename. Update controller code inside imported experiment archives too.
 After updating a source checkout, reinstall it with
 `python -m pip install -e '.[all,dev]'` so console scripts and editable-package
 metadata point at the renamed modules. Existing PyPI releases do not change.
+
+## Current dynamic-obstacle observations
+
+Managed simulations support bouncing cylinders on flat generated layouts.
+Configure `dynamic_objects`, `dynamic_seed`, `motion_seed`, `dynamic_speed`, and
+`bounce_angle_jitter`/`bounce_speed_jitter` (fractions) through TOML or the same
+`ScenarioOptions` fields. Initial positions/headings use Scenic; concrete
+placements reload without resampling. See [dynamic obstacles](dynamic-obstacles.md).
+
+`session.observation` and `context.observation` expose immutable
+`SimulationObservation` snapshots containing simulation time and all current
+`DynamicObstacleState` records (IDs, position, orientation, velocity, radius,
+height). Controller context retains the map without agent policy settings.
+Agent motion uses the physics clock; reset restores poses and RNGs. Viewer and
+headless sessions share the same runtime. Custom contexts for dynamic scenes must
+be `ControllerContext` instances. Raw MuJoCo access is still unrestricted.

@@ -87,18 +87,18 @@ class DungeonTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             root=Path(directory)
             options=['--dungeon','--rooms','5','--room-shape','circular','--layout-seed','7','--width','1']
-            self.assertEqual(cli.main(['scenario',*options,'--output',str(root/'case.json')]),0)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),*options,'--output',str(root/'case.json')]),0)
             saved=load_preset(root/'case.json')
             self.assertEqual(saved.scenario.room_count,5)
             self.assertEqual(saved.scenario.room_shape,'circular')
-            self.assertEqual(cli.main(['generate','--scenario',str(root/'case.json'),'--output',str(root/'scene.xml')]),0)
+            self.assertEqual(cli.main(['generate','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),'--scenario',str(root/'case.json'),'--output',str(root/'scene.xml')]),0)
             load_scene(root/'scene.xml')
             _,payload=cli.worker_request(cli.parser().parse_args(['run',*options]))
             import json
             from navprobe import prepare_scenario
             self.assertEqual(parse_preset(json.loads(payload)).scenario,prepare_scenario(saved.scenario,robot_path=example_robot())[0])
-            self.assertEqual(cli.main(['scenario','--rooms','5']),1)
-            self.assertEqual(cli.main(['scenario','--dungeon','--terrain','waves']),1)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),'--rooms','5']),1)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),'--dungeon','--terrain','waves']),1)
             args=cli.parser().parse_args(['run','--scene',str(root/'scene.xml'),'--dungeon'])
             with self.assertRaises(ValueError):
                 cli.worker_request(args)

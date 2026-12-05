@@ -58,6 +58,7 @@ python -m navprobe
 Each example keeps its model and controller together:
 
 - [assets/simple_robot/](../src/navprobe/assets/simple_robot/): [robot.xml](../src/navprobe/assets/simple_robot/robot.xml) and [controller.py](../src/navprobe/assets/simple_robot/controller.py).
+- [assets/tiago_robot/](../src/navprobe/assets/tiago_robot/): self-contained TIAGo model, laser/sonar/IMU sensors, and A* + DWA navigation; automatic control supports flat layouts.
 - [assets/google_robot/](../src/navprobe/assets/google_robot/): [robot.xml](../src/navprobe/assets/google_robot/robot.xml), [controller.py](../src/navprobe/assets/google_robot/controller.py), meshes/textures, upstream license, and [adaptation notes](../src/navprobe/assets/google_robot/MODEL_NOTES.md).
 
 The Google example adapts the Menagerie fixed-base robot with a free base, driven wheels, approximate base inertia and support contacts. Its controller holds the arm while driving. The original Menagerie checkout is not needed at runtime. The added base dynamics are approximations, not a hardware-calibrated model. Start with the default 0.8 m corridor width or wider.
@@ -65,6 +66,15 @@ The Google example adapts the Menagerie fixed-base robot with a free base, drive
 [assets/tracking.py](../src/navprobe/assets/tracking.py) contains the shared steering and wheel-feedback algorithm. Robot-specific controllers configure or extend it. [assets/__init__.py](../src/navprobe/assets/__init__.py) maps each bundled model to its controller and supplies the GUI choices. The obsolete top-level controller wrapper has been removed; import a robot-specific controller directly if needed.
 
 To add another supported example, create a package under the assets directory with its model, assets, controller and `__init__.py`, then register a `RobotExample` in the registry. Controllers accept `(model, scenario)` and provide `update(data)`. Registering it makes it appear in the GUI without adding robot-specific GUI or simulation branches. Custom XML can still be loaded for manual simulation; Python files beside arbitrary XML are never automatically executed. Additional asset file formats must also be included in the package-data configuration.
+
+## Shared TOML configuration
+
+`configuration.py` reads versioned TOML with strict key/type checks and path
+resolution relative to the file. It returns shared option dataclasses without
+sampling or running controllers. Services accept paths/loaded configurations;
+CLI overrides and optional GUI import adapt this same loader. Python 3.10 uses
+`tomli`; Python 3.11+ uses the standard-library `tomllib`. See
+[configuration documentation](configuration.md).
 
 ## Python API and verification
 
@@ -80,3 +90,13 @@ Run headless tests after installation with `python -m unittest discover -s tests
 
 The [project wiki](https://github.com/Ahmet-Hamza-Cakmak/CMPE492-Senior-Project/wiki)
 contains project requirements and design diagrams.
+
+## Dynamic population and execution
+
+`scenarios/dynamic.py` owns settings, concrete records, Scenic sampling, and
+initial validation. `simulation/dynamic.py` owns the `MOTION_CONTROLLERS` registry,
+continuous motion checks, and seeded bounce policies. Add future controller
+implementations there and extend the settings validation/interface choices.
+`world.py` contains current-state snapshots without policy objects. Managed
+headless/viewer loops share this runtime; controllers receive a map context with
+dynamic policy settings stripped and an attached current `WorldView`.

@@ -116,9 +116,12 @@ def static_objects(scenario):
 
 def populate_scenario(scenario):
     """Freeze a sample so a worker or saved JSON does not need to resample."""
-    if scenario.static_objects is not None or scenario.objects.count == 0:
-        return scenario
-    return replace(scenario, static_objects=static_objects(scenario))
+    if scenario.static_objects is None and scenario.objects.count:
+        scenario = replace(scenario, static_objects=static_objects(scenario))
+    if scenario.dynamic_objects is None and scenario.dynamics.count:
+        from .dynamic import dynamic_objects
+        scenario = replace(scenario, dynamic_objects=dynamic_objects(scenario))
+    return scenario
 
 
 # Compatibility aliases for saved integrations and existing dungeon callers.

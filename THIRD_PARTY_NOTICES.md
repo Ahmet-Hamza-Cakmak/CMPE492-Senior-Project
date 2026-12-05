@@ -27,3 +27,18 @@ material. This is not a choice of either licence for every file.
 MuJoCo, NumPy, Shapely, optional PySide6, optional Scenic, and their dependencies
 are installed separately and retain their respective licences. Their source
 code or binary libraries are not vendored into the NavProbe wheel.
+
+## Sensor-equipped TIAGo base
+
+`src/navprobe/assets/tiago_robot/` includes the TIAGo base model and assets from
+the Robotics term project's `labs434/robots/pal_tiago_base` directory, which
+carries its own Apache-2.0 licence. Its source repository is
+https://github.com/bouncmpe/labs434/tree/main/robots/pal_tiago_base.
+
+The model-specific licence and README are preserved as `LICENSE` and
+`UPSTREAM_README.md`. `MODEL_NOTES.md` describes the installed filename, sensor
+approximations, and NavProbe controller integration. The separate term-project
+Python modules are not bundled; the NavProbe adapter implements the same A* +
+DWA approach against this project's map representation. Original NavProbe code
+remains MIT-licensed. The combined distribution expression remains
+`MIT AND Apache-2.0`.

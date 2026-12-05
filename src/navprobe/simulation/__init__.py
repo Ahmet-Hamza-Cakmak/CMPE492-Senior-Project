@@ -45,7 +45,7 @@ def build_model(robot_path, scenario: Scenario, *, pipeline=None):
 
 def run(model, scenario=None, *, auto_follow=False, robot_path=None, controller=None, context=None,
         navigation="auto", grid_resolution=.25, navigation_clearance=None, simulation_speed=1.0,
-        close_controller=True):
+        close_controller=True, monitoring_callback=None):
     import mujoco
     import mujoco.viewer
     import math
@@ -64,12 +64,22 @@ def run(model, scenario=None, *, auto_follow=False, robot_path=None, controller=
         path = Path(robot_path or example_robot())
         controller = BundledController(path, mode=navigation, resolution=grid_resolution, clearance=navigation_clearance)
         context = ControllerContext(path.parent, {}, scenario, tuple(scenario.points()), None)
+    from .dynamic import DynamicWorld
+    world = DynamicWorld(model, scenario)
+    context = world.attach(context)
+    world.reset(data)
     managed = context is not None and controller is not None
+    from dataclasses import replace
+    from ..monitoring import RuntimeMonitor, format_monitoring
+    monitor=RuntimeMonitor(model,scenario)
     previous_time = float(data.time)
     try:
         if managed:
             controller.reset(model, data, context)
             mujoco.mj_forward(model, data)
+        mujoco.mj_forward(model,data)
+        monitor.reset(data,world.view.observation)
+        last_report=-float("inf")
         with mujoco.viewer.launch_passive(model, data) as viewer:
             active_follower = getattr(controller, "follower", controller)
             planned = getattr(active_follower, "plan", None)
@@ -91,8 +101,20 @@ def run(model, scenario=None, *, auto_follow=False, robot_path=None, controller=
             else:
                 mujoco.mjv_defaultFreeCamera(model, viewer.cam)
             last_sync = -math.inf
+            next_step=time.monotonic()
+            rate_wall=next_step
+            rate_sim=float(data.time)
+            achieved_speed=None
             while viewer.is_running():
-                started = time.monotonic()
+                if data.time < previous_time:
+                    world.reset(data)
+                    monitor.reset(data,world.view.observation)
+                    last_report=-float("inf")
+                    next_step=time.monotonic()
+                    rate_wall=next_step
+                    rate_sim=float(data.time)
+                    achieved_speed=None
+                world.publish(data, refresh=bool(world.objects))
                 if controller is not None:
                     if managed:
                         if data.time < previous_time:
@@ -101,17 +123,52 @@ def run(model, scenario=None, *, auto_follow=False, robot_path=None, controller=
                         controller.step(model, data, context)
                     else:
                         controller.update(data)
+                world.advance(data)
                 mujoco.mj_step(model, data)
+                world.publish(data, refresh=True)
+                if not world.objects:
+                    mujoco.mj_forward(model,data)
+                snapshot=monitor.update(data,world.view.observation)
                 previous_time = float(data.time)
                 now = time.monotonic()
+                if now-last_report>=.1:
+                    if now-rate_wall>=.1:
+                        achieved_speed=(float(data.time)-rate_sim)/(now-rate_wall)
+                        rate_wall,rate_sim=now,float(data.time)
+                    monitor.snapshot=replace(snapshot,requested_speed=simulation_speed,achieved_speed=achieved_speed)
+                    snapshot=monitor.snapshot
+                    if hasattr(viewer,'set_texts'):
+                        viewer.set_texts((None,None,"NavProbe",format_monitoring(snapshot)))
+                    if monitoring_callback:
+                        monitoring_callback(snapshot)
+                    last_report=now
                 if now - last_sync >= 1/60:
                     viewer.sync()
                     last_sync = now
                 # Controller updates and physics retain their original timestep.
-                time.sleep(max(0, model.opt.timestep/simulation_speed - (time.monotonic() - started)))
+                next_step+=model.opt.timestep/simulation_speed
+                delay=next_step-time.monotonic()
+                if delay>0:
+                    time.sleep(delay)
+                elif delay<-.1:
+                    # Drop scheduling debt after a slow frame; never skip physics.
+                    next_step=time.monotonic()
+    except (KeyboardInterrupt,SystemExit):
+        monitor.finish('interrupted')
+        raise
+    except BaseException:
+        monitor.finish('error')
+        raise
     finally:
+        if monitor.snapshot is not None:
+            monitor.snapshot=replace(monitor.snapshot,requested_speed=simulation_speed,achieved_speed=achieved_speed if 'achieved_speed' in locals() else None)
+            if monitor.status=='running':
+                monitor.finish('closed')
+            if monitoring_callback:
+                monitoring_callback(monitor.snapshot)
         if managed and close_controller:
             controller.close()
+    return monitor.snapshot
 
 
 __all__ = ['build_model', 'example_robot', 'load_scene', 'run']

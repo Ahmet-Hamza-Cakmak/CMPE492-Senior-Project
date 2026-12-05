@@ -101,7 +101,7 @@ def prepare_scenario(scenario, *, robot_path=None, robot_radius=None, margin=.05
     # Check the empty floor before constructing the candidate, so a saved case
     # that no longer fits produces an actionable error without losing placements.
     settings = replace(scenario.objects, robot_radius=float(radius))
-    empty = replace(scenario, objects=settings, static_objects=None)
+    empty = replace(scenario, objects=settings, static_objects=None, dynamic_objects=None)
     if not navigation_connected(empty, ()):
         raise ValueError(f'No connected mission path for robot radius {radius:.3f} m. Enlarge passages or select an appropriate manual footprint.')
     candidate = replace(scenario, objects=settings)

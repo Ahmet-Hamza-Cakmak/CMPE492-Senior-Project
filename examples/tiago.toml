@@ -1,0 +1,21 @@
+# Sensor-equipped robot on a flat maze. All lengths are metres.
+version = 1
+
+[scenario]
+maze = true
+maze_algorithm = "prim"
+maze_rows = 3
+maze_columns = 3
+cell_size = 3.0
+width = 2.0
+layout_seed = 7
+static_objects = 0
+
+[run]
+robot = "tiago_robot"
+navigation = "dwa"
+simulation_speed = 2.0
+
+[output]
+xml = "tiago-maze.xml"
+json = "tiago-maze.json"

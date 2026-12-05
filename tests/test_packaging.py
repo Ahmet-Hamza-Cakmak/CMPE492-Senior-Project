@@ -1,4 +1,5 @@
 """Public branding, compatibility, and helpful optional-GUI behaviour."""
+from pathlib import Path
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.metadata import version
 import io
@@ -23,6 +24,6 @@ class PackagingInterfaceTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 output=io.StringIO()
                 with patch('importlib.util.find_spec',return_value=None), redirect_stdout(output), redirect_stderr(output):
-                    self.assertEqual(cli.main(arguments),1)
+                    self.assertEqual(cli.main(arguments + (["--config", str(Path(__file__).parent / "fixtures/defaults.toml")] if arguments[0] == "preview" else [])),1)
                 self.assertIn('navprobe[gui]',output.getvalue())
                 self.assertNotIn('Traceback',output.getvalue())

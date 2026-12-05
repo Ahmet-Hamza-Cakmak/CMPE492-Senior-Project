@@ -28,7 +28,7 @@ class ScenicParameterTests(unittest.TestCase):
 
     def test_seed_requires_scenic(self):
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(cli.main(['generate', '--scenic-seed', '7']), 1)
+            self.assertEqual(cli.main(['generate','--config',str(Path(__file__).parent/'fixtures/defaults.toml'), '--scenic-seed', '7']), 1)
 
 
 @unittest.skipUnless(importlib.util.find_spec('scenic'), 'Install the scenic extra for integration tests')
@@ -56,9 +56,9 @@ class ScenicIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
             root = Path(directory)
             options = ['--scenic', '--scenic-seed', '7']
-            self.assertEqual(cli.main(['scenario', *options, '--output', str(root / 'sample.json')]), 0)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'), *options, '--output', str(root / 'sample.json')]), 0)
             self.assertEqual(load_preset(root / 'sample.json'), sample_scenic(seed=7))
-            self.assertEqual(cli.main(['generate', *options, '--output', str(root / 'scene.xml')]), 0)
+            self.assertEqual(cli.main(['generate','--config',str(Path(__file__).parent/'fixtures/defaults.toml'), *options, '--output', str(root / 'scene.xml')]), 0)
             model = mujoco.MjModel.from_xml_path(str(root / 'scene.xml'))
             self.assertEqual(model.nhfield, 0)
             self.assertGreater(model.ngeom, 0)

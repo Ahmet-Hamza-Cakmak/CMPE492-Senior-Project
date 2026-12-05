@@ -106,3 +106,17 @@ class TrackPreview(QWidget):
                 shape.lineTo(screen(point))
             shape.closeSubpath()
             painter.drawPath(shape)
+
+        from ..scenarios.dynamic import dynamic_objects, obstacle_controller
+        import math
+        for obj in dynamic_objects(self.scenario):
+            green=obstacle_controller(self.scenario.dynamics,obj)=='go-stop'
+            painter.setBrush(QColor('#26b340' if green else '#d64627'))
+            painter.setPen(QPen(QColor('#146526' if green else '#862817'),1))
+            outline=list(obj.footprint().exterior.coords)
+            shape=QPainterPath(screen(outline[0]))
+            for point in outline[1:]:
+                shape.lineTo(screen(point))
+            shape.closeSubpath()
+            painter.drawPath(shape)
+            painter.drawLine(screen((obj.x,obj.y)),screen((obj.x+obj.radius*1.5*math.cos(obj.heading),obj.y+obj.radius*1.5*math.sin(obj.heading))))

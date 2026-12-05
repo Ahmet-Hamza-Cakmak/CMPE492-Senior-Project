@@ -5,6 +5,7 @@ import math
 from typing import Callable
 
 from .objects import StaticObjectSettings, StaticBox, validate_population
+from .dynamic import DynamicObstacleSettings, DynamicObstacle
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,8 @@ class Scenario:
     terrain: Terrain = Terrain()
     objects: StaticObjectSettings = StaticObjectSettings()
     static_objects: tuple[StaticBox, ...] | None = None
+    dynamics: DynamicObstacleSettings = DynamicObstacleSettings()
+    dynamic_objects: tuple[DynamicObstacle, ...] | None = None
 
     @property
     def closed(self):
@@ -126,6 +129,8 @@ class LoopScenario:
     terrain: Terrain = Terrain()
     objects: StaticObjectSettings = StaticObjectSettings()
     static_objects: tuple[StaticBox, ...] | None = None
+    dynamics: DynamicObstacleSettings = DynamicObstacleSettings()
+    dynamic_objects: tuple[DynamicObstacle, ...] | None = None
 
     def __post_init__(self):
         if self.shape not in CIRCUITS:

@@ -15,7 +15,7 @@ release workflow.
 - **Package and clean install:** build an sdist and a wheel from it, run strict
   Twine validation, and compare bundled sources/assets and licence notices with
   the checkout. Install the wheel in a clean base-only environment, then exercise
-  CLI commands, presets, both robots, XML export/loading, frozen static placements,
+  CLI commands, presets, all bundled robots, XML export/loading, frozen static placements,
   and optional-GUI error messages outside the checkout.
 - **CI required:** succeeds only when every test-matrix job and the package job
   succeeds. Use this stable job name as the required merge check.
@@ -64,7 +64,7 @@ For a new version:
 
 1. Change the version in `pyproject.toml` and merge it through a passing PR.
 2. Create a GitHub release from that main-branch commit, with a matching tag such
-   as `v0.1.0a2` for package version `0.1.0a2`. Mark alpha/beta releases as prereleases.
+   as `v0.1.0a3` for package version `0.1.0a3`. Mark alpha/beta releases as prereleases.
 3. Publish the GitHub release. The workflow verifies tag/version agreement and
    that the commit is in main's history, reruns CI, and publishes the exact
    artifacts produced by the package job after any environment approval.

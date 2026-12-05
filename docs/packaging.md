@@ -8,7 +8,7 @@ no longer distributed.
 
 ## Dependencies
 
-- Base install: NumPy, MuJoCo, Shapely. No Qt or Scenic requirement.
+- Base install: NumPy, MuJoCo, Shapely, plus `tomli` on Python 3.10 for TOML parsing. Python 3.11+ uses `tomllib`. No Qt or Scenic requirement.
 - `[gui]`: PySide6, needed only for the editor and schematic preview.
 - `[scenic]`: Scenic, needed to sample static objects or Scenic scenarios.
 - `[all]`: both optional runtime integrations.
@@ -47,7 +47,7 @@ version. Build artifacts and setuptools metadata are Git-ignored.
 Explicit package-data patterns include robot XMLs, meshes, textures, robot
 attribution documents, presets, and Scenic programs. The checker compares every
 runtime source/resource file byte-for-byte with both distributions, inspects
-metadata and extras, verifies CLI entry points and all three licence documents,
+metadata and extras, verifies CLI entry points and all bundled licence documents,
 and rejects local reports, generated scenes, virtual environments, and caches.
 
 Original source is MIT-licensed. The bundled Google Robot model/assets remain

@@ -2,15 +2,20 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
+CLI generation and execution require TOML configuration. The flag examples here
+use `defaults.toml` containing `version = 1`; explicit flags override it.
+See [TOML configuration](configuration.md) for the recommended file-based workflow.
+GUI configuration remains available without a file.
+
 Commands and source paths assume the repository root unless stated otherwise.
 
 ## Create a scenario
 
-1. Choose **Simple two-wheel robot** or **Google Robot (mobile adaptation)**, or browse for a custom MJCF XML.
+1. Choose **Simple two-wheel robot**, **Google Robot (mobile adaptation)**, **TIAGo base (laser + sonar, A* + DWA)**, or browse for a custom MJCF XML.
 2. Choose a scenario category: **Corridor tracks** contains Straight line, Left turn, Right turn, and Zigzag; **Loop tracks** contains Circle circuit and Figure-eight circuit. **BSP dungeons** provides rooms and passages; **Grid mazes** provides DFS, Prim, and Growing Tree presets. Saved scenarios appear in their matching category.
 3. For corridors, edit the section count, lengths, and relative turns. For loops, edit the radius/scale. Both types have editable track and line widths. The top-down preview updates immediately. Positive turns go left, negative turns go right; the first corridor starts at the origin facing +X.
 4. Use **Save to library…** to keep your edited scenario, or **Import JSON…** to load a scenario file. Switching presets prompts before discarding unsaved edits.
-5. Leave **Automatically follow the line** checked to drive a bundled robot, or uncheck it for manual control. Custom XML has no automatic controller.
+5. Leave **Automatically drive robot** checked to drive a bundled robot, or uncheck it for manual control. Custom XML has no automatic controller.
 6. Click **Open MuJoCo simulation**. The editor remains responsive while MuJoCo runs in its own process. After selecting another scenario or editing parameters, click **Restart with selected scenario** to replace the running simulation. Selecting a preset updates the preview immediately; it does not change an already running MuJoCo world until you restart. Close the viewer or click **Stop simulation** to finish.
 
 The corridors have white floors, black center lines, and solid light-gray walls on both sides. Walls are 0.3 m high and 2 cm thick, outside the specified usable corridor width. Corridor starts and finishes remain open; loop walls join continuously around the circuit. Consecutive strips share endpoints and have filled round joins; the walls follow the combined outline so they do not block the connections at bends or intersections. The editor preview shows the same wall layout. Sharp turns and self-intersections are allowed; intersecting tracks can create ambiguous routes for a future controller. The black line is visual and does not affect wheel contact, while the walls have physical collision enabled.
@@ -117,10 +122,10 @@ prevent a route from crossing itself.
 From a terminal:
 
 ```bash
-python -m navprobe generate --scenic --scenic-seed 7 --output scene.xml
-python -m navprobe scenario --scenic --scenic-seed 7 --output sampled-track.json
-python -m navprobe preview --scenic --scenic-seed 7
-python -m navprobe run --scenic --scenic-seed 7 --robot simple_robot
+python -m navprobe generate --config defaults.toml --scenic --scenic-seed 7 --output scene.xml
+python -m navprobe scenario --config defaults.toml --scenic --scenic-seed 7 --output sampled-track.json
+python -m navprobe preview --config defaults.toml --scenic --scenic-seed 7
+python -m navprobe run --config defaults.toml --scenic --scenic-seed 7 --robot simple_robot
 ```
 
 Inside `navprobe>`, omit `python -m navprobe`. `--scenic` selects the bundled
@@ -160,12 +165,12 @@ not an implementation of the paper's additional L-system corridor grammar.
 Generate an environment without opening a viewer:
 
 ```bash
-python -m navprobe generate --dungeon --rooms 6 --room-shape circular --layout-seed 7 --output dungeon.xml
-python -m navprobe generate --dungeon --map-width 20 --map-height 16 --rooms 8 --room-min 2 --room-max 4 --width 1 --room-shape rectangular --layout-seed 12 --output rooms.xml
-python -m navprobe scenario --dungeon --room-shape circular --layout-seed 7 --output dungeon.json
-python -m navprobe preview --scenario dungeon.json
-python -m navprobe run --scenario dungeon.json --robot simple_robot
-python -m navprobe run --scene dungeon.xml
+python -m navprobe generate --config defaults.toml --dungeon --rooms 6 --room-shape circular --layout-seed 7 --output dungeon.xml
+python -m navprobe generate --config defaults.toml --dungeon --map-width 20 --map-height 16 --rooms 8 --room-min 2 --room-max 4 --width 1 --room-shape rectangular --layout-seed 12 --output rooms.xml
+python -m navprobe scenario --config defaults.toml --dungeon --room-shape circular --layout-seed 7 --output dungeon.json
+python -m navprobe preview --config defaults.toml --scenario dungeon.json
+python -m navprobe run --config defaults.toml --scenario dungeon.json --robot simple_robot
+python -m navprobe run --config defaults.toml --scene dungeon.xml
 ```
 
 Inside `navprobe>`, omit `python -m navprobe`. `--dungeon` is mutually exclusive
@@ -235,11 +240,11 @@ python -m pip install -e ".[scenic]"
 ```
 
 ```bash
-python -m navprobe generate --dungeon --room-shape circular --layout-seed 7 --static-objects 4 --object-seed 12 --output populated.xml
-python -m navprobe scenario --dungeon --static-objects 4 --object-seed 12 --output populated.json
-python -m navprobe preview --scenario populated.json
-python -m navprobe run --scenario populated.json --robot simple_robot --no-auto-follow
-python -m navprobe generate --scenario populated.json --object-seed 13 --output another-population.xml
+python -m navprobe generate --config defaults.toml --dungeon --room-shape circular --layout-seed 7 --static-objects 4 --object-seed 12 --output populated.xml
+python -m navprobe scenario --config defaults.toml --dungeon --static-objects 4 --object-seed 12 --output populated.json
+python -m navprobe preview --config defaults.toml --scenario populated.json
+python -m navprobe run --config defaults.toml --scenario populated.json --robot simple_robot --no-auto-follow
+python -m navprobe generate --config defaults.toml --scenario populated.json --object-seed 13 --output another-population.xml
 ```
 
 Inside `navprobe>`, omit `python -m navprobe`.
@@ -272,10 +277,10 @@ follows its cell graph. These are not computed physical shortest paths.
 For robot-aware generation without launching a viewer:
 
 ```bash
-navprobe generate --maze --static-objects 3 --robot simple_robot --output maze.xml
-navprobe generate --dungeon --robot google_robot --footprint-margin 0.08 --output dungeon.xml
-navprobe run --scenario saved-maze.json --robot simple_robot
-navprobe generate --maze --robot-radius 0.4 --output manual.xml
+navprobe generate --config defaults.toml --maze --static-objects 3 --robot simple_robot --output maze.xml
+navprobe generate --config defaults.toml --dungeon --robot google_robot --footprint-margin 0.08 --output dungeon.xml
+navprobe run --config defaults.toml --scenario saved-maze.json --robot simple_robot
+navprobe generate --config defaults.toml --maze --robot-radius 0.4 --output manual.xml
 ```
 
 Selected robots are inspected before Scenic sampling. CLI `run` automatically uses
@@ -328,8 +333,8 @@ not free bodies; they will not fall or roll. No dynamic agents are implemented.
 For example, create a large navigation challenge:
 
 ```bash
-python -m navprobe generate --dungeon --static-objects 3 --object-placement navigation --robot-radius 0.3 --object-seed 7 --output navigation-challenge.xml
-python -m navprobe run --scene navigation-challenge.xml
+python -m navprobe generate --config defaults.toml --dungeon --static-objects 3 --object-placement navigation --robot-radius 0.3 --object-seed 7 --output navigation-challenge.xml
+python -m navprobe run --config defaults.toml --scene navigation-challenge.xml
 ```
 
 In the GUI, newly selected **BSP dungeons** use the larger defaults. If a saved
@@ -348,14 +353,14 @@ You can explicitly choose `--navigation line` for the original baseline or
 scene does not supply the required layout, start, and goal description.
 
 ```bash
-python -m navprobe run --dungeon --static-objects 3 --object-seed 7 --robot simple_robot --navigation astar --simulation-speed 5
-python -m navprobe run --scenario populated.json --navigation astar --grid-resolution 0.25 --navigation-clearance 0.3 --simulation-speed 5
+python -m navprobe run --config defaults.toml --dungeon --static-objects 3 --object-seed 7 --robot simple_robot --navigation astar --simulation-speed 5
+python -m navprobe run --config defaults.toml --scenario populated.json --navigation astar --grid-resolution 0.25 --navigation-clearance 0.3 --simulation-speed 5
 ```
 
 For quicker experiments, use a smaller world and shorter routes:
 
 ```bash
-python -m navprobe run --dungeon --map-width 24 --map-height 20 --room-min 4 --room-max 7 --width 2 --static-objects 3 --navigation astar --simulation-speed 5
+python -m navprobe run --config defaults.toml --dungeon --map-width 24 --map-height 20 --room-min 4 --room-max 7 --width 2 --static-objects 3 --navigation astar --simulation-speed 5
 ```
 
 In the GUI, choose **Simple two-wheel robot**, **BSP dungeons**, and leave
@@ -415,14 +420,14 @@ same scenario library as other layouts (maze JSON version 4).
 
 ```bash
 # Export geometry without starting a viewer:
-python -m navprobe generate --maze --maze-algorithm prim --maze-rows 8 --maze-columns 10 --layout-seed 7 --output maze.xml
+python -m navprobe generate --config defaults.toml --maze --maze-algorithm prim --maze-rows 8 --maze-columns 10 --layout-seed 7 --output maze.xml
 # A small simulation with the bundled simple robot and automatic A*:
-python -m navprobe run --maze --maze-algorithm dfs --maze-rows 4 --maze-columns 4 --simulation-speed 5
+python -m navprobe run --config defaults.toml --maze --maze-algorithm dfs --maze-rows 4 --maze-columns 4 --simulation-speed 5
 # Tunable Growing Tree, with some extra connections:
-python -m navprobe run --maze --maze-algorithm growing-tree --newest-probability 0.7 --loop-fraction 0.15 --simulation-speed 5
+python -m navprobe run --config defaults.toml --maze --maze-algorithm growing-tree --newest-probability 0.7 --loop-fraction 0.15 --simulation-speed 5
 # Save an editable configuration:
-python -m navprobe scenario --maze --maze-algorithm prim --output maze.json
-python -m navprobe run --scenario maze.json
+python -m navprobe scenario --config defaults.toml --maze --maze-algorithm prim --output maze.json
+python -m navprobe run --config defaults.toml --scenario maze.json
 ```
 
 Inside `navprobe>`, omit `python -m navprobe`. Use `generate --help` or
@@ -451,10 +456,10 @@ opens geometry; use the scenario JSON or generation flags to run navigation.
 The same object flags work with every generated scenario:
 
 ```bash
-python -m navprobe run --maze --maze-rows 4 --maze-columns 4 --static-objects 3 --object-seed 7 --simulation-speed 5
-python -m navprobe run --corridor 8 0 --corridor 5 90 --width 2 --static-objects 3 --object-seed 7 --simulation-speed 5
-python -m navprobe run --loop circle --radius 5 --width 2 --static-objects 3 --object-seed 7 --simulation-speed 5
-python -m navprobe generate --corridor 6 0 --width 2 --terrain waves --height 0.02 --spacing 1.5 --static-objects 2 --output bumpy-boxes.xml
+python -m navprobe run --config defaults.toml --maze --maze-rows 4 --maze-columns 4 --static-objects 3 --object-seed 7 --simulation-speed 5
+python -m navprobe run --config defaults.toml --corridor 8 0 --corridor 5 90 --width 2 --static-objects 3 --object-seed 7 --simulation-speed 5
+python -m navprobe run --config defaults.toml --loop circle --radius 5 --width 2 --static-objects 3 --object-seed 7 --simulation-speed 5
+python -m navprobe generate --config defaults.toml --corridor 6 0 --width 2 --terrain waves --height 0.02 --spacing 1.5 --static-objects 2 --output bumpy-boxes.xml
 ```
 
 Default 0.8 m corridors may be too narrow for a box and a robot-sized detour;
@@ -470,3 +475,34 @@ terrain peak to prevent penetration and may bridge lower patches. Placement
 reachability is planar; it does not certify 3D traversability. Automatic obstacle
 avoidance remains limited to the simple robot on flat ground. Explicit line mode
 may collide with boxes, which is a valid controller test outcome.
+
+## Sensor-equipped TIAGo base
+
+Use `robot = "tiago_robot"` in TOML, or choose **TIAGo base (laser + sonar,
+A* + DWA)** in the GUI. [examples/tiago.toml](../examples/tiago.toml) supplies a
+flat maze configuration. `navigation = "auto"` selects `"dwa"` for this robot.
+It uses the same global A* map planner, with a local Dynamic Window Approach
+controller reading the model's actual laser/sonar ranges. It does not use the
+simple robot's line follower. Explicit `line` and `astar` are not TIAGo modes.
+
+Automatic driving is supported on flat generated corridors, loops, dungeons,
+and mazes. Its raw inferred radius is about 0.380 m; the default footprint margin
+makes it about 0.430 m. The global planner adds tracking clearance (at least
+0.5 m by default). Start with passage width 2 m, or wider with static boxes.
+A manual navigation clearance below the physical footprint plus 0.05 m is
+rejected. Turning dynamics and navigation success are not guaranteed.
+
+The model has 19 planar laser rays (10 m cutoff), three rear/side sonar
+rangefinder rays (4 m cutoff), and an IMU. Sonars are ray approximations, not
+acoustic cones or radar. The navigator uses exact simulator pose and measured
+wheel velocity, so this is known-map navigation rather than SLAM. Current range
+hits are treated as stationary until the next 10 Hz command selection. The
+0.4 m/s speed limit is a controller setting; playback pacing does not alter it.
+Open missions stop within 0.25 m of the target; closed maps repeat laps.
+
+The controller can stop or become stuck in difficult scenes. Sensor-based local
+control does not establish collision avoidance for future moving obstacles.
+For the shared dynamic-cylinder generation and bouncing motion, see
+[dynamic obstacles](dynamic-obstacles.md). See
+[model notes](../src/navprobe/assets/tiago_robot/MODEL_NOTES.md) for assets,
+licensing, and sensor names.

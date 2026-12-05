@@ -48,7 +48,9 @@ class PresetTests(unittest.TestCase):
         from navprobe.simulation import build_model
 
         for _, preset in discover_presets(BUNDLED_DIRECTORY)[0]:
-            for example in EXAMPLES:
+            # These baseline controllers use a 6 cm finishing tolerance.
+            # The sensor robot has separate physical navigation tests.
+            for example in (entry for entry in EXAMPLES if entry.key in ("simple_robot", "google_robot")):
                 with self.subTest(preset=preset.name, robot=example.key):
                     model = build_model(example.path, preset.scenario)
                     data = mujoco.MjData(model)

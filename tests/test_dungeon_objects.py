@@ -47,7 +47,7 @@ class ObjectValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(configured,static_objects=())
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(cli.main(['scenario','--static-objects','2']),1)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),'--static-objects','2']),1)
 
     def test_missing_dependency_is_an_actionable_error(self):
         scenario=DungeonScenario(objects=StaticObjectSettings(count=1,seed=874921))
@@ -140,10 +140,10 @@ class ScenicDungeonPopulationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             root=Path(directory)
             opts=['--dungeon','--static-objects','3','--object-seed','7']
-            self.assertEqual(cli.main(['scenario',*opts,'--output',str(root/'case.json')]),0)
+            self.assertEqual(cli.main(['scenario','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),*opts,'--output',str(root/'case.json')]),0)
             payload=json.loads((root/'case.json').read_text())
             self.assertEqual(len(payload['static_objects']),3)
-            self.assertEqual(cli.main(['generate','--scenario',str(root/'case.json'),'--output',str(root/'scene.xml')]),0)
+            self.assertEqual(cli.main(['generate','--config',str(Path(__file__).parent/'fixtures/defaults.toml'),'--scenario',str(root/'case.json'),'--output',str(root/'scene.xml')]),0)
             model=mujoco.MjModel.from_xml_path(str(root/'scene.xml'))
             self.assertGreaterEqual(mujoco.mj_name2id(model,mujoco.mjtObj.mjOBJ_GEOM,'static_box_2'),0)
             edited=cli.selected_preset(cli.parser().parse_args(['scenario','--scenario',str(root/'case.json'),'--object-seed','8']))

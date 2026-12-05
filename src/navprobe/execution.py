@@ -86,11 +86,16 @@ def _finite(value, name, minimum, maximum=math.inf):
 
 
 def prepare_run(options=None, **changes):
-    """Validate and freeze a run without executing controllers or opening viewers."""
+    """Prepare a TOML path/config or RunOptions without executing controllers."""
+    from .configuration import ExperimentConfig, load_config
+    if isinstance(options, (str, Path)):
+        options = load_config(options)
+    if isinstance(options, ExperimentConfig):
+        options = options.run_options
     if options is None:
         options = RunOptions()
     if not isinstance(options, RunOptions):
-        raise TypeError('Expected RunOptions.')
+        raise TypeError('Expected a TOML path/config or RunOptions.')
     o = replace(options, **changes) if changes else options
     for key in ('robot', 'scene', 'package'):
         value = getattr(o, key)
@@ -102,8 +107,8 @@ def prepare_run(options=None, **changes):
         raise ValueError('Choose only one execution source: robot, scene, or package.')
     _finite(o.simulation_speed, 'simulation_speed', .1, 20)
     o = replace(o, simulation_speed=float(o.simulation_speed))
-    if o.navigation not in (None, 'auto', 'line', 'astar'):
-        raise ValueError('navigation must be auto, line, or astar.')
+    if o.navigation not in (None, 'auto', 'line', 'astar', 'dwa'):
+        raise ValueError('navigation must be auto, line, astar, or dwa.')
     if type(o.trust_package) is not bool:
         raise ValueError('trust_package must be a boolean.')
     if o.auto_follow is not None and type(o.auto_follow) is not bool:
@@ -163,8 +168,8 @@ def prepare_run(options=None, **changes):
         raise ValueError('Navigation options require automatic driving; remove --no-auto-follow / set auto_follow=True.')
     if automatic:
         mode = controller_mode(robot, result.scenario, o.navigation or 'auto')
-        if mode != 'astar' and (o.grid_resolution is not None or o.navigation_clearance is not None):
-            raise ValueError('Grid and navigation-clearance options require A* with the simple_robot on flat ground.')
+        if mode not in ('astar', 'dwa') and (o.grid_resolution is not None or o.navigation_clearance is not None):
+            raise ValueError('Grid and navigation-clearance options require A* (simple_robot) or DWA (tiago_robot) on flat ground.')
     return RunRequest(o, preset=result.preset, robot_path=robot, automatic=automatic,
                       footprint=result.footprint, warnings=result.warnings)
 
@@ -229,11 +234,11 @@ def _resources(request):
                     raise RuntimeError(f'Controller cleanup requested process exit: {exc.code}.') from exc
 
 
-def run_experiment(options=None, **changes):
+def run_experiment(options=None, *, monitoring_callback=None, **changes):
     """Execute a prepared/generated/imported experiment with its normal viewer.
 
     Standalone full ZIP scripts execute their own entry point instead. Returns
-    normally on success and propagates errors; it never parses CLI arguments.
+    final managed monitoring measurements and propagates errors; it never parses CLI arguments.
     """
     request = _request(options, changes)
     if request.package_path and request.package_mode == 'standalone':
@@ -251,9 +256,9 @@ def run_experiment(options=None, **changes):
         return destination
     from .simulation import run
     with _resources(request) as (model, controller, context):
-        run(model, request.scenario, controller=controller, context=context,
-            simulation_speed=request.options.simulation_speed, close_controller=False)
-    return None
+        return run(model, request.scenario, controller=controller, context=context,
+            simulation_speed=request.options.simulation_speed, close_controller=False,
+            monitoring_callback=monitoring_callback)
 
 
 class SimulationSession:
@@ -290,6 +295,11 @@ class SimulationSession:
                         raise RuntimeError(f'Controller cleanup requested process exit: {exc.code}.') from exc
                 self._stack.callback(close_python_controller)
             self.data = mujoco.MjData(self.model)
+            from .simulation.dynamic import DynamicWorld
+            self._world = DynamicWorld(self.model, request.scenario)
+            self.context = self._world.attach(self.context)
+            from .monitoring import RuntimeMonitor
+            self._monitor = RuntimeMonitor(self.model,request.scenario)
             self.reset()
         except BaseException as exc:
             self.close()
@@ -306,13 +316,32 @@ class SimulationSession:
         import mujoco
         mujoco.mj_resetData(self.model, self.data)
         mujoco.mj_forward(self.model, self.data)
+        self._world.reset(self.data)
         if self.controller:
             try:
                 self.controller.reset(self.model, self.data, self.context)
             except SystemExit as exc:
                 raise RuntimeError(f'Controller reset requested process exit: {exc.code}.') from exc
             mujoco.mj_forward(self.model, self.data)
+        self._world.publish(self.data, refresh=True)
+        self._monitor.reset(self.data,self.observation)
         return self.data
+
+    @property
+    def observation(self):
+        return self._world.view.observation
+
+    @property
+    def monitoring(self):
+        return self._monitor.snapshot
+
+    @property
+    def results(self):
+        return self.monitoring
+
+    @property
+    def finished(self):
+        return self.monitoring.status != "running"
 
     def step(self, steps=1):
         self._check_open()
@@ -320,17 +349,31 @@ class SimulationSession:
             raise ValueError('steps must be a positive integer.')
         import mujoco
         for _ in range(steps):
+            if self.finished:
+                break
+            self._world.publish(self.data, refresh=bool(self._world.objects))
             if self.controller:
                 try:
                     self.controller.step(self.model, self.data, self.context)
                 except SystemExit as exc:
+                    self._monitor.finish('error')
                     raise RuntimeError(f'Controller step requested process exit: {exc.code}.') from exc
+                except BaseException:
+                    self._monitor.finish('error')
+                    raise
+            self._world.advance(self.data)
             mujoco.mj_step(self.model, self.data)
+            self._world.publish(self.data, refresh=True)
+            if not self._world.objects:
+                mujoco.mj_forward(self.model,self.data)
+            self._monitor.update(self.data,self.observation)
         return self.data
 
     def close(self):
         if not self.closed:
             self.closed = True
+            if hasattr(self,"_monitor") and self._monitor.snapshot and self._monitor.status=="running":
+                self._monitor.finish("closed")
             self._stack.close()
 
     def __enter__(self):
@@ -338,6 +381,8 @@ class SimulationSession:
         return self
 
     def __exit__(self, *exc):
+        if exc and exc[0] and hasattr(self,"_monitor"):
+            self._monitor.finish("error")
         self.close()
 
 
