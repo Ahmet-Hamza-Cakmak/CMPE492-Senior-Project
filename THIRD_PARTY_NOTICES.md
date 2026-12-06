@@ -37,8 +37,16 @@ https://github.com/bouncmpe/labs434/tree/main/robots/pal_tiago_base.
 
 The model-specific licence and README are preserved as `LICENSE` and
 `UPSTREAM_README.md`. `MODEL_NOTES.md` describes the installed filename, sensor
-approximations, and NavProbe controller integration. The separate term-project
-Python modules are not bundled; the NavProbe adapter implements the same A* +
-DWA approach against this project's map representation. Original NavProbe code
+approximations, and NavProbe controller integration. The original reactive NavProbe adapter implements the same A* +
+DWA approach against this project's map representation. The additional
+predictive example vendors the author-provided modules described below. Original NavProbe code
 remains MIT-licensed. The combined distribution expression remains
 `MIT AND Apache-2.0`.
+
+## Predictive TIAGo example
+
+`tiago_predictive_robot/robot.xml` reuses the Apache-2.0 TIAGo assets above.
+Its tracker, motion forecast and DWA modules were copied from the local
+`Robotics/Term_Project/labs434/project` supplied by the project author. The
+NavProbe adapter replaces tile-map navigation with continuous geometry and A*.
+The older TIAGo controller remains available separately.

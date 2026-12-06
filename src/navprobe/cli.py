@@ -117,7 +117,7 @@ without Scenic. Navigation placement targets the reference route while preservin
 geometric connectivity for --robot-radius; it does not guarantee controller success.
 With simple_robot, --navigation auto selects A* on flat dungeons, mazes, and
 populated corridors/loops. TIAGo uses A* + sensor DWA on flat layouts; select
---robot tiago_robot and --navigation auto or dwa. Google retains line following,
+--robot tiago_robot (reactive) or tiago_predictive_robot (motion prediction), and --navigation auto or dwa. Google retains line following,
 which does not avoid boxes. TIAGo automatic driving rejects uneven terrain. --no-auto-follow disables the bundled controller.
 The black ground line is the reference route; the blue viewer overlay is the A*
 plan. Dungeons and mazes use flat ground and known maps, without exploration.
@@ -160,7 +160,7 @@ record. Automatic test-case archiving and historical replay are outside scope.
             item.epilog += """
 --navigation, --grid-resolution, and --navigation-clearance apply to generated
 layouts, not imported scenes or packages. Explicit A* requires simple_robot on
-flat ground with automatic driving enabled. DWA requires tiago_robot on flat
+flat ground with automatic driving enabled. DWA requires tiago_robot or tiago_predictive_robot on flat
 ground; grid/clearance options apply to its global A* plan too. Its clearance
 must cover the TIAGo footprint plus tracking margin (default at least 0.5 m).
 Full experiment ZIPs supply their own environment; only robot ZIPs accept layout

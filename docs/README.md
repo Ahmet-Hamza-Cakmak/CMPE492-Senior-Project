@@ -26,3 +26,7 @@ provides project requirements and design diagrams; these versioned guides descri
 package installation and usage.
 
 - [Runtime monitoring and telemetry](monitoring.md)
+
+- [Testing levels and report use-case mapping](testing.md)
+
+- [Predictive TIAGo robot](tiago-predictive.md)

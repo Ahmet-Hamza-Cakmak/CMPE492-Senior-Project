@@ -101,7 +101,7 @@ adapters and deliberately ignore unrelated interface fields.
 `RunOptions` includes those fields and adds `scene`, `package`, `auto_follow`,
 `navigation`, `grid_resolution`, `navigation_clearance`, `simulation_speed`,
 `menagerie`, `run_directory`, `trust_package`, and optional `approved_sha256`.
-`navigation` accepts `auto`, `line`, `astar`, or `dwa`. TIAGo (`tiago_robot`)
+`navigation` accepts `auto`, `line`, `astar`, or `dwa`. TIAGo (`tiago_robot`, or `tiago_predictive_robot` for motion prediction)
 uses `auto`/`dwa` on flat generated layouts; its sensor DWA consumes a global A*
 route and live ranges. Grid/clearance options also apply to this global plan.
 Only one of `robot`, `scene`, or `package` may select an execution source. Without
