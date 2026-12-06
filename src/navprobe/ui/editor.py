@@ -8,9 +8,9 @@ import uuid
 
 from PySide6.QtCore import QProcess, Qt, QSettings
 from PySide6.QtWidgets import (
-    QApplication, QDoubleSpinBox, QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame,
+    QApplication, QCheckBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QMainWindow,
-    QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
+    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget, QScrollArea,
 )
 
@@ -19,6 +19,7 @@ from ..experiments import open_package
 from ..scenarios.library import (BUNDLED_DIRECTORY, ScenarioPreset, discover_presets,
                       load_preset, save_preset, user_scenario_directory)
 from .preview import TrackPreview
+from .inputs import PageScrollComboBox, PageScrollDoubleSpinBox, PageScrollSpinBox
 from ..scenarios import Corridor, Scenario, LoopScenario, Terrain, CIRCUITS, DungeonScenario, MazeScenario
 
 
@@ -43,6 +44,15 @@ QTableWidget { background: white; alternate-background-color: #f5f8f6; border: 1
     selection-color: #233b3b; }
 QHeaderView::section { background: #edf4f0; padding: 8px; border: none; font-weight: 600; }
 QCheckBox { spacing: 8px; }
+QCheckBox::indicator { width: 16px; height: 16px; border-radius: 3px; }
+QCheckBox::indicator:unchecked { background: white; border: 2px solid #617773; }
+QCheckBox::indicator:checked { background: #176b56; border: 2px solid #176b56; }
+QCheckBox::indicator:unchecked:hover { border-color: #21816b; background: #edf4f0; }
+QCheckBox::indicator:checked:hover { background: #125541; border-color: #125541; }
+QCheckBox::indicator:disabled { background: #e5eae7; border: 2px solid #899990; }
+QCheckBox::indicator:checked:disabled { background: #899990; }
+QLabel#telemetry, QLabel#executionStatus { color: #ffffff; background: #26313b;
+    border-radius: 6px; padding: 10px; }
 QMessageBox { background: #26313b; }
 QMessageBox QLabel { color: #ffffff; background: transparent; }
 QMessageBox QTextEdit, QMessageBox QPlainTextEdit { background: #1d252d; color: #ffffff; }
@@ -97,7 +107,7 @@ class ScenarioWindow(QMainWindow):
         self.load_config_button.setToolTip("Load scenario and execution settings; normal widget editing needs no configuration file. Output paths in TOML do not trigger exports.")
         self.load_config_button.clicked.connect(self.import_config)
         layout.addWidget(self.load_config_button)
-        self.source_choice = QComboBox()
+        self.source_choice = PageScrollComboBox()
         self.source_choice.addItem("Built-in experiments / generated tracks", "generated")
         self.source_choice.addItem("Import MuJoCo scene XML", "scene")
         self.source_choice.addItem("Full ZIP testing", "full")
@@ -154,7 +164,7 @@ class ScenarioWindow(QMainWindow):
         robot_card, robot_layout = card("Robot")
         self.robot_card = robot_card
         left.addWidget(robot_card)
-        self.robot_choice = QComboBox()
+        self.robot_choice = PageScrollComboBox()
         for example in EXAMPLES:
             self.robot_choice.addItem(example.label, str(example.path))
         self.robot_choice.addItem("Custom MJCF model…", None)
@@ -173,22 +183,22 @@ class ScenarioWindow(QMainWindow):
         self.auto_follow.setText("Automatically drive robot")
         robot_layout.addWidget(self.auto_follow)
         navigation_form = QFormLayout()
-        self.navigation_choice = QComboBox()
+        self.navigation_choice = PageScrollComboBox()
         for label, value in (("Automatic (robot-specific navigation)", "auto"),
                              ("Follow reference line", "line"), ("Grid A* (simple robot, flat ground)", "astar"),
                              ("A* + sensor DWA (TIAGo, flat ground)", "dwa")):
             self.navigation_choice.addItem(label, value)
-        self.grid_resolution = QDoubleSpinBox()
+        self.grid_resolution = PageScrollDoubleSpinBox()
         self.grid_resolution.setRange(.05, 2)
         self.grid_resolution.setSingleStep(.05)
         self.grid_resolution.setValue(.25)
         self.grid_resolution.setSuffix(" m")
-        self.navigation_clearance = QDoubleSpinBox()
+        self.navigation_clearance = PageScrollDoubleSpinBox()
         self.navigation_clearance.setRange(0, 2)
         self.navigation_clearance.setSingleStep(.05)
         self.navigation_clearance.setSpecialValueText("Auto (at least 0.3 m)")
         self.navigation_clearance.setValue(0)
-        self.simulation_speed = QDoubleSpinBox()
+        self.simulation_speed = PageScrollDoubleSpinBox()
         self.simulation_speed.setRange(.1, 20)
         self.simulation_speed.setSingleStep(1)
         self.simulation_speed.setValue(1)
@@ -208,13 +218,13 @@ class ScenarioWindow(QMainWindow):
         scenario_card, scenario_layout = card("Scenario")
         self.scenario_card = scenario_card
         left.addWidget(scenario_card, 1)
-        self.category_choice = QComboBox()
+        self.category_choice = PageScrollComboBox()
         self.category_choice.addItem("Corridor tracks", "corridors")
         self.category_choice.addItem("Loop tracks", "loops")
         self.category_choice.addItem("BSP dungeons", "dungeons")
         self.category_choice.addItem("Grid mazes", "mazes")
         scenario_layout.addWidget(self.category_choice)
-        self.preset_choice = QComboBox()
+        self.preset_choice = PageScrollComboBox()
         scenario_layout.addWidget(self.preset_choice)
         self.description = QLabel()
         self.description.setObjectName("muted")
@@ -233,7 +243,7 @@ class ScenarioWindow(QMainWindow):
         self.scenic_button.clicked.connect(self.sample_scenic_scenario)
         scenario_layout.addWidget(self.scenic_button)
         form = self.parameters_form = QFormLayout()
-        self.count = QSpinBox()
+        self.count = PageScrollSpinBox()
         self.count.setRange(1, 100)
         self.width = QLineEdit("0.8")
         self.line_width = QLineEdit("0.025")
@@ -258,7 +268,7 @@ class ScenarioWindow(QMainWindow):
             field.textChanged.connect(self._edited)
             self.dungeon_fields[key] = field
             dungeon_form.addRow(label, field)
-        self.dungeon_shape = QComboBox()
+        self.dungeon_shape = PageScrollComboBox()
         self.dungeon_shape.addItem("Rectangular", "rectangular")
         self.dungeon_shape.addItem("Circular", "circular")
         self.dungeon_shape.currentIndexChanged.connect(self._edited)
@@ -286,7 +296,7 @@ class ScenarioWindow(QMainWindow):
         self.automatic_footprint = QCheckBox("Infer from selected robot collision geometry")
         self.automatic_footprint.setChecked(True)
         self.object_fields["robot_radius"].setEnabled(False)
-        self.footprint_margin = QDoubleSpinBox()
+        self.footprint_margin = PageScrollDoubleSpinBox()
         self.footprint_margin.setRange(0, 100)
         self.footprint_margin.setDecimals(3)
         self.footprint_margin.setValue(.05)
@@ -303,7 +313,7 @@ class ScenarioWindow(QMainWindow):
         self.automatic_footprint.toggled.connect(self._footprint_mode_changed)
         self.footprint_margin.valueChanged.connect(self._edited)
         self.footprint_body.editingFinished.connect(self._edited)
-        self.object_placement = QComboBox()
+        self.object_placement = PageScrollComboBox()
         self.object_placement.addItem("Navigation challenge (route may be blocked)", "navigation")
         self.object_placement.addItem("Keep baseline route clear", "clear-route")
         self.object_placement.currentIndexChanged.connect(self._edited)
@@ -314,7 +324,7 @@ class ScenarioWindow(QMainWindow):
         scenario_layout.addWidget(self.object_panel)
         self.dynamic_panel = QFrame()
         dynamic_form = QFormLayout(self.dynamic_panel)
-        self.dynamic_controller = QComboBox()
+        self.dynamic_controller = PageScrollComboBox()
         self.dynamic_controller.addItem("Bounce with bounded variation", "bounce")
         self.dynamic_controller.addItem("Go and stop randomly (green)", "go-stop")
         self.dynamic_controller.addItem("Random mix (50% bounce / 50% go-stop)", "mixed")
@@ -348,7 +358,7 @@ class ScenarioWindow(QMainWindow):
         scenario_layout.addWidget(self.dynamic_panel)
         self.maze_panel = QFrame()
         maze_form = QFormLayout(self.maze_panel)
-        self.maze_algorithm = QComboBox()
+        self.maze_algorithm = PageScrollComboBox()
         from ..scenarios.maze import ALGORITHMS
         for key, label in ALGORITHMS.items():
             self.maze_algorithm.addItem(label, key)
@@ -405,20 +415,20 @@ class ScenarioWindow(QMainWindow):
         right.addWidget(terrain_card)
         terrain_form = QFormLayout()
         terrain_layout.addLayout(terrain_form)
-        self.terrain_mode = QComboBox()
+        self.terrain_mode = PageScrollComboBox()
         for label, mode in (("Flat", "flat"), ("Smooth waves", "waves"), ("Random bumps", "random")):
             self.terrain_mode.addItem(label, mode)
-        self.terrain_height = QDoubleSpinBox()
+        self.terrain_height = PageScrollDoubleSpinBox()
         self.terrain_height.setRange(0, 30)
         self.terrain_height.setSuffix(" cm")
         self.terrain_height.setSingleStep(0.5)
-        self.terrain_spacing = QDoubleSpinBox()
+        self.terrain_spacing = PageScrollDoubleSpinBox()
         self.terrain_spacing.setRange(0.1, 10)
         self.terrain_spacing.setSuffix(" m")
         self.terrain_spacing.setSingleStep(0.1)
-        self.terrain_resolution = QSpinBox()
+        self.terrain_resolution = PageScrollSpinBox()
         self.terrain_resolution.setRange(33, 513)
-        self.terrain_seed = QSpinBox()
+        self.terrain_seed = PageScrollSpinBox()
         self.terrain_seed.setRange(0, 2147483647)
         for label, widget in (("Surface", self.terrain_mode), ("Height variation", self.terrain_height),
                               ("Bump spacing", self.terrain_spacing), ("Grid resolution", self.terrain_resolution),
@@ -432,12 +442,14 @@ class ScenarioWindow(QMainWindow):
         for widget in (self.terrain_height, self.terrain_spacing, self.terrain_resolution, self.terrain_seed):
             widget.valueChanged.connect(self._edited)
         self.telemetry = QLabel("Live monitoring: waiting for simulation")
+        self.telemetry.setObjectName("telemetry")
         self.telemetry.setTextFormat(Qt.TextFormat.PlainText)
         self.telemetry.setWordWrap(True)
         right.addWidget(self.telemetry)
         self._monitor_buffer=""
         self._last_monitor_snapshot=None
         self.status = QLabel("Ready")
+        self.status.setObjectName("executionStatus")
         self.status.setWordWrap(True)
         right.addWidget(self.status)
         self.launch_button = QPushButton("Open MuJoCo simulation")
