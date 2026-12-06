@@ -5,7 +5,10 @@
 CLI generation and execution require TOML configuration. The flag examples here
 use `defaults.toml` containing `version = 1`; explicit flags override it.
 See [TOML configuration](configuration.md) for the recommended file-based workflow.
-GUI configuration remains available without a file.
+GUI configuration remains available without a file. Mouse-wheel scrolling over
+parameter dropdowns or numeric fields scrolls the page without changing values,
+even when a field is focused. Click dropdowns or use typing, arrow keys, and
+spinbox buttons to edit parameters.
 
 Commands and source paths assume the repository root unless stated otherwise.
 

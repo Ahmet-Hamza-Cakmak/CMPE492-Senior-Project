@@ -18,12 +18,8 @@ venv/
 .coverage.*
 htmlcov/
 
-# Local project report: templates, chapter drafts, UML, rendered diagrams,
-# bibliography intermediates, and LaTeX build outputs.
-/report-v2.*
+# Local reports, diagrams, poster material, and LaTeX outputs.
 /report/
-/diagram/
-/diagrams/
 
 # Environment exports generated in the repository root. Reusable example
 # scenes under examples/ and bundled robot XML under src/ remain versioned.
@@ -39,28 +35,10 @@ htmlcov/
 # Local coding-agent instructions.
 /AGENTS.md
 
-# Outputs explicitly requested by the bundled TOML examples.
-/examples/scene.xml
-/examples/scenario.json
-/examples/tiago-maze.xml
-/examples/tiago-maze.json
-/examples/scene_assets/
-/examples/tiago-maze_assets/
-/examples/dynamic-bounce.xml
-/examples/dynamic-bounce.json
-/examples/dynamic-bounce_assets/
-
-/examples/dynamic-go-stop.xml
-/examples/dynamic-go-stop.json
-/examples/dynamic-go-stop_assets/
-
-/examples/dynamic-mixed.xml
-/examples/dynamic-mixed.json
-/examples/dynamic-mixed_assets/
-
-/examples/static-and-dynamic.xml
-/examples/static-and-dynamic.json
-/examples/static-and-dynamic_assets/
+# Generated outputs directly under examples/; nested sample packages stay tracked.
+/examples/*.xml
+/examples/*.json
+/examples/*_assets/
 
 # Local editor/agent state and operating-system metadata.
 /.vscode/
