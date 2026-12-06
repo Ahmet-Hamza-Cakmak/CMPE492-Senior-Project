@@ -525,7 +525,7 @@ class ScenarioWindow(QMainWindow):
         self.robot_choice.blockSignals(False)
         self.auto_follow.setEnabled(example is not None)
         self.auto_follow.setChecked(example is not None)
-        self.robot_note.setText("Known-map A* + laser/sonar DWA · flat ground · use 2 m passages or wider" if example and example.key == "tiago_robot" else
+        self.robot_note.setText("Known-map A* + laser/sonar DWA · flat ground · use 2 m passages or wider" if example and example.key in ("tiago_robot", "tiago_predictive_robot") else
                                 "Ideal geometric tracking · bundled robot controller" if example else
                                 "Custom model · manual controls. Start at the origin, facing +X, on z=0.")
         self.refresh()

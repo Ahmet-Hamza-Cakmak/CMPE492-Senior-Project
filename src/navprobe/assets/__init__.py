@@ -6,6 +6,7 @@ from pathlib import Path
 from .simple_robot.controller import LineFollower as SimpleFollower
 from .google_robot.controller import LineFollower as GoogleFollower
 from .tiago_robot.controller import SensorNavigator
+from .tiago_predictive_robot.controller import PredictiveNavigator
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class RobotExample:
 EXAMPLES = [
     RobotExample("simple_robot", "Simple two-wheel robot", SimpleFollower),
     RobotExample("google_robot", "Google Robot (mobile adaptation)", GoogleFollower),
+    RobotExample("tiago_predictive_robot", "TIAGo predictive (tracking + DWA)", PredictiveNavigator),
     RobotExample("tiago_robot", "TIAGo base (laser + sonar, A* + DWA)", SensorNavigator),
 ]
 
@@ -52,12 +54,12 @@ def controller_mode(robot_path, scenario, mode="auto"):
     example = example_for_path(robot_path)
     if mode not in ("auto", "line", "astar", "dwa"):
         raise ValueError("Controller mode must be auto, line, astar or dwa.")
-    if example is not None and example.key == 'tiago_robot':
+    if example is not None and example.key in ('tiago_robot', 'tiago_predictive_robot'):
         if scenario.terrain.mode != 'flat' or mode not in ('auto', 'dwa'):
             raise ValueError('TIAGo automatic navigation requires flat ground and auto/dwa mode; disable automatic driving for manual simulation.')
         return 'dwa'
     if mode == 'dwa':
-        raise ValueError('DWA requires the sensor-equipped tiago_robot on flat ground.')
+        raise ValueError('DWA requires the sensor-equipped tiago_robot or tiago_predictive_robot on flat ground.')
     supported = (example is not None and example.key == "simple_robot" and scenario.terrain.mode == 'flat')
     if mode == "auto":
         needs_planning = isinstance(scenario, (DungeonScenario, MazeScenario)) or scenario.objects.count > 0
@@ -74,6 +76,6 @@ def create_controller(robot_path, model, scenario, *, mode="auto", resolution=.2
     if controller_mode(robot_path, scenario, mode) == "astar":
         from .simple_robot.controller import NavigationFollower
         return NavigationFollower(model, scenario, resolution=resolution, clearance=clearance)
-    if example.key == "tiago_robot":
+    if example.key in ("tiago_robot", "tiago_predictive_robot"):
         return example.controller(model, scenario, resolution=resolution, clearance=clearance)
     return example.controller(model, scenario)

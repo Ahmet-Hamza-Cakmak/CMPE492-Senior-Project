@@ -100,3 +100,46 @@ implementations there and extend the settings validation/interface choices.
 `world.py` contains current-state snapshots without policy objects. Managed
 headless/viewer loops share this runtime; controllers receive a map context with
 dynamic policy settings stripped and an attached current `WorldView`.
+
+## Test coverage and VS Code
+
+Coverage is an optional development tool, not a runtime dependency. Install the
+full test integrations and developer tools in your selected virtual environment:
+
+```bash
+python -m pip install -e ".[all,dev]"
+```
+
+In VS Code, install Microsoft's Python extension, use **Python: Select
+Interpreter** to select that environment, and configure **unittest**, folder
+`tests`, pattern `test_*.py`. Open the Testing panel and choose **Run Tests with
+Coverage**, or run **Test: Run All Tests with Coverage** from the Command Palette.
+The Test Coverage view shows percentages and editor highlights. Coverage 7.7+
+is required for VS Code's branch coverage display.
+
+The current checkout has ignored `.vscode/settings.json` configured for unittest
+and its `.venv~` interpreter. Select the interpreter explicitly if VS Code already
+remembers another one; a default path does not replace an existing selection.
+Local editor settings and generated coverage data/reports are not committed.
+
+For a repeatable terminal run from the repository root:
+
+```bash
+QT_QPA_PLATFORM=offscreen MPLBACKEND=Agg \
+python -m coverage run -m unittest discover -s tests -v
+python -m coverage report -m
+python -m coverage html
+```
+
+Open `htmlcov/index.html` for a browser report. `pyproject.toml` enables branch
+coverage and scopes reports to NavProbe code; tests, examples, and development
+environments are excluded. Tests run in the current process are measured;
+subprocess workers and independently launched scripts are not automatically
+included. Python coverage also does not measure Scenic source or native MuJoCo
+code. State these limits alongside any coverage percentages in the report.
+
+The installed wheel excludes tests; the source distribution includes them for
+verification. Coverage itself is only installed when the `dev` extra is selected.
+
+See [testing levels and report traceability](testing.md) for the unit, integration,
+end-to-end, and GUI interaction suites and their acceptance-test limitations.
