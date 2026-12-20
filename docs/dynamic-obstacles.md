@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [TOML configuration](configuration.md)
 
-The development version supports cylindrical moving obstacles on **flat**
+NavProbe supports cylindrical moving obstacles on **flat**
 corridors, loops, dungeons, and mazes. The selectable controllers are `bounce`, `go-stop`, and `mixed`. Other policies can be added through the simulator-side motion registry;
 robot controllers do not execute or receive obstacle policy objects.
 
@@ -13,8 +13,8 @@ navprobe run --config examples/dynamic-bounce.toml
 ```
 
 The [example](../examples/dynamic-bounce.toml) selects TIAGo, global A* with local
-sensor DWA, and four moving cylinders. This is source-checkout functionality,
-not yet part of the published PyPI package. Existing simple/Google controllers
+sensor DWA, and four moving cylinders. Use the current source version for the
+features described here; see [installation](installation.md). Existing simple/Google controllers
 can also be tested, but they do not gain reactive obstacle avoidance by adding
 moving objects. A robot failing its task remains a test outcome.
 

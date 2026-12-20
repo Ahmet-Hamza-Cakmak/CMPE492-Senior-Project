@@ -7,12 +7,13 @@ controllers in MuJoCo through a Python library. The command line and optional
 graphical editor use the same configuration and execution services.
 
 - Corridors, loops, BSP dungeons, and DFS/Prim/Growing Tree mazes.
-- Configurable terrain, dimensions, seeds, static boxes, and bouncing dynamic cylinders.
+- Configurable terrain, dimensions, seeds, static boxes, and bouncing or go-stop dynamic cylinders.
 - Saved scenarios and environment-only XML export.
-- Bundled simple, Google, and sensor-equipped TIAGo robots, plus imported robot/controller packages.
+- Bundled simple, Google, and reactive/predictive TIAGo examples, plus imported robot/controller packages.
 - Obstacle-aware A* for the simple robot and A* + sensor DWA for TIAGo on flat layouts.
 
-Basic runtime outcome measurements remain planned. See [dynamic obstacles](docs/dynamic-obstacles.md) for the implemented bouncing controller.
+Managed runs report collisions, goal arrival, simulation time, and live telemetry.
+See [runtime monitoring](docs/monitoring.md) and [dynamic obstacles](docs/dynamic-obstacles.md).
 
 ## Installation
 
@@ -38,8 +39,15 @@ Choose the installation that fits your workflow:
 | `pip install --pre "navprobe[scenic]"` | Base package plus constrained scenario sampling |
 | `pip install --pre "navprobe[all]"` | Both GUI and Scenic |
 
-**NavProbe is in alpha (`0.1.0a3`): APIs and behaviour may change.** The `--pre`
-flag enables installation of prereleases. See the
+**NavProbe is in alpha: APIs and behaviour may change.** The `--pre`
+flag enables installation of prereleases. These guides describe GitHub `main`;
+a PyPI release contains the code from its release tag. For the latest features:
+
+```bash
+python -m pip install "navprobe[all] @ git+https://github.com/Ahmet-Hamza-Cakmak/CMPE492-Senior-Project.git"
+```
+
+See the
 [installation guide](docs/installation.md) for source installation, upgrades,
 platform notes, and compatibility.
 
@@ -55,8 +63,8 @@ with open_simulation("experiment.toml") as simulation:
     simulation.step(1000)
 ```
 
-TOML support describes the development version; install from source for now.
-Existing Python option/keyword calls remain supported. See the [Python API guide](docs/api.md).
+Existing Python option/keyword calls remain supported alongside TOML.
+See the [Python API guide](docs/api.md).
 
 ## Quick start
 
@@ -94,6 +102,8 @@ use `navprobe`; `robo-sim-py` remains an alias for the terminal command.
 | [CLI and simulation](docs/usage.md) | Commands, interactive prompt, importing scenes, exporting XML |
 | [Scenarios and navigation](docs/scenarios.md) | Layouts, terrain, Scenic obstacles, seeds, A*, playback speed |
 | [Experiment packages](docs/experiments.md) | Import formats and controller interfaces |
+| [Runtime monitoring](docs/monitoring.md) | Collision events, goal arrival, time, and telemetry |
+| [Testing](docs/testing.md) | Test levels, verification results, and known limitations |
 | [Development](docs/development.md) | Architecture, Python API, robot extensions, testing |
 | [Packaging](docs/packaging.md) | Building and checking wheel/source distributions |
 
@@ -105,6 +115,3 @@ These guides are versioned with the code. Start at the
 Original project code is **MIT-licensed**. Bundled Google Robot and TIAGo model assets
 retain **Apache-2.0**. See [LICENSE](LICENSE) and
 [third-party notices](THIRD_PARTY_NOTICES.md).
-
-Managed runs display live collision/goal measurements and robot telemetry. See
-[runtime monitoring](docs/monitoring.md) for definitions and library access.

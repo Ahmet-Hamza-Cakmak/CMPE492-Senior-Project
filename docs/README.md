@@ -10,23 +10,19 @@
 4. [Use the CLI and run simulations](usage.md): commands, imported scenes, and export workflows.
 5. [Configure scenarios](scenarios.md): corridors, loops, dungeons, mazes, terrain, obstacles, and navigation.
 6. [Import experiment packages](experiments.md): robot/controller packages and complete experiments.
-
-- [Dynamic obstacles](dynamic-obstacles.md): Scenic initial placement, bouncing motion, and current-state observations.
+7. [Dynamic obstacles](dynamic-obstacles.md): Scenic placement, bounce/go-stop/mixed motion, and current-state observations.
+8. [Runtime monitoring](monitoring.md): collision events, goal arrival, simulation time, and telemetry.
+9. [Predictive TIAGo](tiago-predictive.md): additional controller, tracking assumptions, and limitations.
 
 ## Developing NavProbe
 
 - [Architecture and extensions](development.md).
 - [Build and validate distributions](packaging.md).
 - [CI and releases](ci.md): automated checks, required merge checks, and release-only PyPI publishing.
+- [Testing](testing.md): test levels, use-case mapping, recorded coverage, and known limitations.
 - [Project licence](../LICENSE) and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 Documentation lives alongside the source so changes can be reviewed and released
 together. The [GitHub wiki](https://github.com/Ahmet-Hamza-Cakmak/CMPE492-Senior-Project/wiki)
 provides project requirements and design diagrams; these versioned guides describe
 package installation and usage.
-
-- [Runtime monitoring and telemetry](monitoring.md)
-
-- [Testing levels and report use-case mapping](testing.md)
-
-- [Predictive TIAGo robot](tiago-predictive.md)

@@ -59,6 +59,7 @@ Each example keeps its model and controller together:
 
 - [assets/simple_robot/](../src/navprobe/assets/simple_robot/): [robot.xml](../src/navprobe/assets/simple_robot/robot.xml) and [controller.py](../src/navprobe/assets/simple_robot/controller.py).
 - [assets/tiago_robot/](../src/navprobe/assets/tiago_robot/): self-contained TIAGo model, laser/sonar/IMU sensors, and A* + DWA navigation; automatic control supports flat layouts.
+- [assets/tiago_predictive_robot/](../src/navprobe/assets/tiago_predictive_robot/): additional predictive controller and obstacle tracker using the shared TIAGo assets; see [prediction assumptions](tiago-predictive.md).
 - [assets/google_robot/](../src/navprobe/assets/google_robot/): [robot.xml](../src/navprobe/assets/google_robot/robot.xml), [controller.py](../src/navprobe/assets/google_robot/controller.py), meshes/textures, upstream license, and [adaptation notes](../src/navprobe/assets/google_robot/MODEL_NOTES.md).
 
 The Google example adapts the Menagerie fixed-base robot with a free base, driven wheels, approximate base inertia and support contacts. Its controller holds the arm while driving. The original Menagerie checkout is not needed at runtime. The added base dynamics are approximations, not a hardware-calibrated model. Start with the default 0.8 m corridor width or wider.

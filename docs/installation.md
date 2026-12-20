@@ -8,8 +8,13 @@ Commands and source paths assume the repository root unless stated otherwise.
 
 Python **3.10 or newer** is required. Scene generation and validation do not need
 a desktop; the editor, schematic preview, and MuJoCo viewer need graphics support.
-The current local validation environment uses Python 3.14 on Linux; other
-supported versions and platforms still need release testing.
+Local validation uses Python 3.14 on Linux. Configured CI covers Python 3.10 and
+3.14 on Ubuntu; this is not evidence that a particular remote run passed.
+Windows and macOS have not received equivalent project-level validation.
+
+These guides describe GitHub `main`. A PyPI release contains the code from its
+release tag and can lag behind the current checkout. Use source installation
+below when following the latest TOML, dynamic-obstacle, and monitoring examples.
 
 Install the alpha release from PyPI:
 
@@ -18,22 +23,19 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --pre navprobe  # CLI, geometry, and MuJoCo
 navprobe --help
-navprobe generate --maze --maze-rows 4 --maze-columns 4 --output maze.xml
 ```
 
 Choose optional dependencies as needed:
 
 ```bash
 python -m pip install --pre "navprobe[gui]"     # editor and schematic preview
-python -m pip install --pre "navprobe[scenic]"  # constrained static-object sampling
+python -m pip install --pre "navprobe[scenic]"  # constrained obstacle sampling
 python -m pip install --pre "navprobe[all]"     # both GUI and Scenic
 navprobe --gui
 ```
 
-This documentation targets the upcoming `0.1.0a3` release; APIs and behaviour may change during alpha
-development. To install that exact release, use
-`python -m pip install "navprobe[all]==0.1.0a3"` after that release is published. To upgrade to the latest
-available prerelease, use `python -m pip install --upgrade --pre "navprobe[all]"`.
+APIs and behaviour may change during alpha development. To upgrade to the latest
+available PyPI prerelease, use `python -m pip install --upgrade --pre "navprobe[all]"`.
 
 On Windows activate with `.venv\Scripts\activate`.
 
@@ -50,6 +52,34 @@ python -m pip install "navprobe[all] @ git+https://github.com/Ahmet-Hamza-Cakmak
 To install a downloaded wheel, use
 `python -m pip install /path/to/navprobe-0.1.0a3-py3-none-any.whl`.
 
+## First configuration
+
+Save this as `experiment.toml`:
+
+```toml
+version = 1
+[scenario]
+maze = true
+maze_rows = 3
+maze_columns = 3
+cell_size = 3.0
+width = 2.0
+layout_seed = 7
+[run]
+robot = "simple_robot"
+navigation = "astar"
+```
+
+```bash
+navprobe validate experiment.toml
+navprobe generate --config experiment.toml --output maze.xml
+navprobe run --config experiment.toml
+```
+
+Generation requires no viewer. The last command opens a viewer and needs a
+desktop display. Existing exports are not overwritten. See [configuration](configuration.md)
+for the full schema and a headless [Python example](api.md#default-toml-configuration).
+
 ## Commands and platform notes
 
 `python -m navprobe` is equivalent to `navprobe`. The older `robo-sim-py` console
@@ -63,3 +93,8 @@ On macOS the application launches the MuJoCo worker using `mjpython`. On Linux,
 Qt may require system graphics libraries; an `xcb-cursor` error on Ubuntu/Debian
 can require `libxcb-cursor0`. An optional Python extra does not install operating
 system graphics drivers or display servers.
+
+Native passive-viewer shutdown has produced a segmentation fault in the local
+Linux desktop environment, including minimal MuJoCo-only control examples.
+The exact cause is unresolved; see [verification results](testing.md#recorded-verification).
+This is separate from robot navigation outcomes and from headless test success.

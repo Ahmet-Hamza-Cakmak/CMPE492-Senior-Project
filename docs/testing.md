@@ -75,7 +75,35 @@ Only this GUI workflow suite uses the delay. Native MuJoCo viewer interaction
 is still replaced by the test worker; error/file-chooser dialog presentation
 is mocked where documented. CI remains fast when the variable is unset.
 
-## Remaining acceptance work and report gaps
+## Recorded verification
+
+The most recent full local run passed **196 test methods** with no failures,
+errors, or skips in **185.119 seconds**. Statement (line) coverage was
+**4418/4999 (88.38%)** and branch coverage was **1325/1676 (79.06%)**.
+Coverage.py's combined statement-and-branch score was 86.04%; it is not the
+line-only percentage. The scope and subprocess exclusions described above apply.
+This is a recorded local result, not a live CI status or a guarantee for later changes.
+
+Environment: Linux x86-64, Python 3.14.4, MuJoCo 3.15.0, PySide6 6.11.2,
+Scenic 3.1.1, NumPy 2.5.3, Shapely 2.2.0, and coverage.py 7.18.0.
+Unexecuted paths include substantial parts of the optional predictive TIAGo
+controller; aggregate coverage does not imply equal coverage of every workflow.
+
+Supplementary native Wayland checks used the editor and unmodified production
+MuJoCo workers: TOML import, live robot/obstacle measurements, playback edits,
+restart with a replacement worker, stop, retained results, and editor closure
+passed. Captured editor images showed readable monitoring text. These were
+scripted Qt events, not physical mouse or operating-system title-bar checks.
+
+The actual passive viewer completed physics updates, measurement reset, and
+monitoring updates, but its process then exited with a segmentation fault
+during shutdown. Three minimal MuJoCo-only controls reproduced the failure
+without importing NavProbe. This demonstrates an independent reproduction in
+the installed native desktop stack, not an established root cause. Clean
+native-viewer shutdown remains unresolved. Passing headless tests and editor
+start/restart/stop checks do not remove this limitation.
+
+## Remaining acceptance work
 
 - Manually check the native MuJoCo viewer on a real desktop: readability,
   interaction, closing, and behavior on the supported graphics systems.
@@ -84,12 +112,11 @@ is mocked where documented. CI remains fast when the variable is unset.
   exhaustive randomized robustness study.
 - Record clean-install and platform validation alongside test counts and
   coverage. Existing CI package checks supply part of this evidence.
-- The report's configurable time limits were explicitly removed from the
-  application. The relevant timeout clauses need revision; tests do not restore
-  or claim support for them.
+- Test-harness wait limits only detect stalled tests; the application has no
+  built-in simulation-time limit.
 - Configurable contact policies/target regions, campaigns and aggregate results,
   the general map contract, and the future sensor interface are not established
-  by this test mapping. Their report requirements need scope/status review.
+  by this test mapping and remain outside the verified implementation scope.
 
 A robot colliding or not arriving can be a valid experimental outcome. A
 framework crash, incorrect measurement, or accepted invalid input is a different

@@ -2,9 +2,9 @@
 
 [Documentation index](README.md) · [Python API](api.md)
 
-TOML is the default way to configure generation and simulation in this development
-version. It is not included in the published `0.1.0a2` release yet; install from
-source using the [installation guide](installation.md).
+TOML is the default way to configure generation and simulation in the current
+GitHub implementation. To use the latest features, install from source using
+the [installation guide](installation.md); PyPI releases follow their release tags.
 
 The CLI requires `--config FILE.toml` for `generate`, `scenario`, `preview`, and
 `run`, including inside the interactive prompt. `list`, `validate`, and `--gui`

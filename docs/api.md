@@ -6,12 +6,13 @@ NavProbe is library-first: existing configuration, generation, persistence,
 validation, and execution operations are available as Python calls. CLI and GUI
 adapt these shared services. You do not need an argument parser or a GUI to use them.
 
-The API is alpha. These services require NavProbe `0.1.0a2` or later; the older
-`0.1.0a1` release does not contain this complete service API.
+The API is alpha. This guide describes the current GitHub `main` implementation;
+older PyPI releases may not contain every service shown here. Use a source
+installation for the latest API; see [installation](installation.md).
 
 ## Default: TOML configuration
 
-The development version accepts TOML paths or `load_config()` results in
+The shared services accept TOML paths or `load_config()` results in
 `create_scenario`, `configure_scenario`, `generate_environment`, `prepare_run`,
 `open_simulation`, `run_experiment`, and `start_simulation`:
 
@@ -25,8 +26,7 @@ with open_simulation(config) as session:
 ```
 
 See [TOML configuration](configuration.md) for the schema, relative-path rules,
-outputs, and examples. This support is not in published `0.1.0a2` yet. Python
-options and direct keyword calls below remain supported. CLI configuration
+outputs, and examples. Python options and direct keyword calls below remain supported. CLI configuration
 commands now require `--config`; the GUI can optionally load the same file.
 
 ## Start with the shared services
