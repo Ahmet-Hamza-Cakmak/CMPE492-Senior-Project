@@ -111,11 +111,16 @@ class TiagoTests(unittest.TestCase):
                 self.assertEqual(window.robot_choice.count(),len(EXAMPLES)+1)
                 window.apply_config(path)
                 self.assertEqual(window.robot_path.text(),str(example_robot('tiago_robot')))
-                self.assertEqual(window.navigation_choice.currentData(),'dwa')
                 with patch.object(window.process,'start') as start,patch.object(QMessageBox,'warning') as warning:
                     window.launch()
                     self.assertFalse(warning.called,warning.call_args_list)
                     start.assert_called_once()
-                    self.assertIn('dwa',window.process.arguments())
+                    arguments = window.process.arguments()
+                    gui_mode = arguments[arguments.index('--navigation') + 1]
+                    self.assertEqual(gui_mode, 'auto')
+                    self.assertEqual(controller_mode(window.robot_path.text(), window.scenario(), gui_mode),
+                                     controller_mode(request.robot_path, request.scenario, request.options.navigation))
+                    self.assertEqual(arguments[arguments.index('--robot') + 1], str(request.robot_path))
+                    self.assertEqual(float(arguments[arguments.index('--grid-resolution') + 1]), .2)
             finally:
                 window.dirty=False;window.close();window.deleteLater();app.processEvents()
