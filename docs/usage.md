@@ -122,6 +122,28 @@ python -m pip install -e .
 
 The top selector offers built-in experiments, **Full ZIP testing**, **Robot + controller ZIP on generated track**, and direct scene XML loading. Existing track controls remain available for built-ins and robot packages. Full packages supply their own environment. Full experiment ZIPs containing `python/main.py` and `scenes/` work without `experiment.json` or any particular ZIP/folder name; their script owns the simulation and generated files are retained in a run directory. Imported Python controllers require explicit trust approval and run in the separate simulation worker.
 
+Choosing a built-in robot also chooses its bundled controller. The GUI uses
+automatic navigation: the simple robot uses A* on flat mazes, dungeons, and
+populated tracks, and line following otherwise; TIAGo base uses sensor DWA,
+and TIAGo predictive uses its predictive DWA controller. Both TIAGo options
+require flat ground. Google Robot retains line following. **Automatically drive
+robot** can disable the bundled controller. **A* grid spacing** and **Navigation
+clearance** are enabled only for A*/DWA navigation. Advanced navigation overrides
+remain available through CLI `--navigation` and Python `navigation=`.
+
+In the Scenario panel, click **Static obstacles** or **Dynamic obstacles** to
+expand their settings. Each heading shows its current object count. Empty groups
+start collapsed; loading a scenario with obstacles opens the relevant groups.
+Collapsing a group keeps its values and obstacles active; set its count to **0**
+to disable placement. **Movement type** selects the dynamic obstacles' motion.
+
+Invalid parameters and generation failures appear in a red-framed status panel
+with an **Error:** label and the reason. Correcting the parameters restores the
+normal status appearance. The CLI reports the same validation reason on stderr
+as `Error: ...` and exits with code 1. Python library calls raise `ValueError`
+for invalid settings or unsuccessful sampling; callers can catch it and display
+the message. File-access failures raise `OSError` instead.
+
 See [the experiment guide](experiments.md) for the ZIP layout, `experiment.json`, controller API, Menagerie dependencies and extension registries. Runnable source examples are in [examples/](../examples/); run `python examples/make_packages.py` to create both demo ZIPs, then browse to one in its matching mode.
 
 ## Import a complete MuJoCo scene

@@ -11,6 +11,12 @@ The CLI requires `--config FILE.toml` for `generate`, `scenario`, `preview`, and
 do not require a file. Existing Python options/dataclass calls remain supported.
 The GUI can be configured entirely through widgets; **Load TOML configuration…**
 is optional and fills the same settings without starting a run or saving files.
+The GUI selects the bundled controller and navigation automatically from the
+robot and scenario; there is no separate controller selector. Omit `navigation`
+or use `navigation = "auto"` for files intended for GUI editing. An explicit
+`"astar"`, `"dwa"`, or `"line"` value is accepted if it matches automatic selection
+for that robot and scenario. A differing override reports an error before the
+editor changes; use the CLI or Python API to keep that override.
 
 ## Start with one file
 

@@ -224,6 +224,8 @@ class GuiWorkflowTests(unittest.TestCase):
         QTest.keyClick(editor, Qt.Key.Key_Return)
         self.wait_until(lambda: table.item(0, 0).text() == "12",
                         "The edited corridor length was not committed")
+        self.click(self.window.static_section.header)
+        self.click(self.window.dynamic_section.header)
         self.select(self.window.dynamic_controller, "mixed")
         self.write(self.window.object_fields["count"], "1")
         self.write(self.window.dynamic_fields["count"], "2")
@@ -234,11 +236,29 @@ class GuiWorkflowTests(unittest.TestCase):
         self.assertEqual(scenario.dynamics.controller, "mixed")
         self.assertLessEqual({obj.controller for obj in scenario.dynamic_objects},
                              {"bounce", "go-stop"})
+        for section, count in ((self.window.static_section, "1 box"),
+                               (self.window.dynamic_section, "2 moving cylinders")):
+            self.assertIn(count, section.header.text())
+            self.click(section.header)
+            self.assertTrue(section.content.isHidden())
+            self.assertEqual(self.window.preview.scenario, scenario)
+            self.click(section.header)
+            self.assertFalse(section.content.isHidden())
+            self.assertEqual(self.window.preview.scenario, scenario)
         self.write(self.window.dynamic_fields["stop_min"], "3")
         self.assertFalse(self.window.launch_button.isEnabled())
         self.assertIn("minimum duration", self.window.status.text())
+        self.assertEqual(self.window.status.property("severity"), "error")
         self.write(self.window.dynamic_fields["stop_min"], ".5")
         self.assertTrue(self.window.launch_button.isEnabled())
+        self.assertEqual(self.window.status.property("severity"), "info")
+        # Loading a populated scenario reveals both sets of saved settings.
+        from navprobe.scenarios.library import ScenarioPreset
+        self.window.static_section.set_expanded(False)
+        self.window.dynamic_section.set_expanded(False)
+        self.window.apply_preset(ScenarioPreset("Populated", "", scenario))
+        self.assertFalse(self.window.object_panel.isHidden())
+        self.assertFalse(self.window.dynamic_panel.isHidden())
 
     def test_optional_toml_load_button_populates_gui_without_running_or_exporting(self):
         """1.2.4.4/.5: clicking optional TOML import uses shared configuration."""

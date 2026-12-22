@@ -180,7 +180,10 @@ class GuiConfigurationTests(unittest.TestCase):
                     window.launch()
                     self.assertFalse(warning.called, warning.call_args_list)
                     start.assert_called_once()
-                    self.assertIn('astar', window.process.arguments())
+                    arguments = window.process.arguments()
+                    self.assertEqual(arguments[arguments.index('--navigation') + 1], 'auto')
+                    from navprobe.assets import controller_mode
+                    self.assertEqual(controller_mode(window.robot_path.text(), window.scenario()), 'astar')
                 self.assertFalse((Path(directory)/'scene.xml').exists())
                 self.assertFalse((Path(directory)/'scenario.json').exists())
                 # Schema/preparation failures leave the current scenario unchanged.
