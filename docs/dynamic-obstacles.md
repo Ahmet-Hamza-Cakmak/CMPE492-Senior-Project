@@ -18,8 +18,10 @@ features described here; see [installation](installation.md). Existing simple/Go
 can also be tested, but they do not gain reactive obstacle avoidance by adding
 moving objects. A robot failing its task remains a test outcome.
 
-In the GUI, configure **Moving cylinders** and **Dynamic controller** in the
-Scenario panel, or optionally load the same TOML file. Preview shows initial
+In the GUI, expand **Dynamic obstacles** in the Scenario panel and configure
+**Moving cylinders** and **Movement type**, or optionally load the same TOML file.
+The section heading shows the count even when collapsed. Collapsing keeps the
+obstacles active; set **Moving cylinders** to **0** to disable them. Preview shows initial
 positions and heading marks; it is not an animation. Restart to apply changes.
 
 ```toml

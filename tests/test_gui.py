@@ -80,9 +80,65 @@ class EditorTests(unittest.TestCase):
         self.window.width.setText("1.2")
         self.assertTrue(self.window.launch_button.isEnabled())
 
+    def test_generation_failure_has_error_frame_until_parameters_are_corrected(self):
+        self.window.category_choice.setCurrentIndex(self.window.category_choice.findData('dungeons'))
+        self.window.dungeon_fields['map_width'].setText('10')
+        self.window.dungeon_fields['map_height'].setText('10')
+        self.assertEqual(self.window.status.property('severity'), 'error')
+        self.assertTrue(self.window.status.text().startswith('Error: '))
+        self.assertIn('Requested room count does not fit', self.window.status.text())
+        self.assertFalse(self.window.launch_button.isEnabled())
+        self.assertIsNone(self.window.preview.scenario)
+        self.window.dungeon_fields['map_width'].setText('200')
+        self.window.dungeon_fields['map_height'].setText('200')
+        self.assertEqual(self.window.status.property('severity'), 'info')
+        self.assertFalse(self.window.status.text().startswith('Error: '))
+        self.assertTrue(self.window.launch_button.isEnabled())
+        self.assertIsNotNone(self.window.preview.scenario)
+
+    def test_obstacle_sections_toggle_with_keyboard_and_preserve_parameters(self):
+        self.window.show()
+        self.app.processEvents()
+        for section, field, value in ((self.window.static_section, self.window.object_fields['max_size'], '0.8'),
+                                      (self.window.dynamic_section, self.window.dynamic_fields['max_speed'], '0.9')):
+            with self.subTest(section=section.title):
+                self.assertTrue(section.content.isHidden())
+                self.window.centralWidget().ensureWidgetVisible(section.header)
+                section.header.setFocus()
+                QTest.keyClick(section.header, Qt.Key.Key_Space)
+                self.app.processEvents()
+                self.assertFalse(section.content.isHidden())
+                field.setText(value)
+                QTest.mouseClick(section.header, Qt.MouseButton.LeftButton)
+                self.app.processEvents()
+                self.assertTrue(section.content.isHidden())
+                self.assertEqual(field.text(), value)
+
+    def test_obstacle_notes_fit_after_resizing_and_font_changes(self):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtWidgets import QLabel
+        from navprobe.ui.editor import STYLE
+        self.window.static_section.set_expanded(True)
+        self.window.dynamic_section.set_expanded(True)
+        self.window.show()
+        for font_size, width in ((13, 1600), (18, 930), (18, 1600), (13, 1120)):
+            with self.subTest(font_size=font_size, width=width):
+                self.window.setStyleSheet(STYLE.replace('font-size: 13px', f'font-size: {font_size}px'))
+                self.window.resize(width, 820)
+                for _ in range(4):
+                    self.app.processEvents()
+                for note in (self.window.footprint_note, self.window.object_note, self.window.dynamic_note):
+                    measure = QLabel(note.text())
+                    measure.setFont(note.font())
+                    measure.setWordWrap(True)
+                    required_height = measure.heightForWidth(note.width())
+                    self.assertGreaterEqual(note.height(), required_height, note.text())
+                bottom = self.window.object_note.mapTo(self.window, QPoint(0, self.window.object_note.height())).y()
+                next_top = self.window.dynamic_section.mapTo(self.window, QPoint(0, 0)).y()
+                self.assertLessEqual(bottom, next_top)
+
     def test_astar_and_playback_options_reach_worker(self):
         self.window.category_choice.setCurrentIndex(self.window.category_choice.findData('dungeons'))
-        self.window.navigation_choice.setCurrentIndex(self.window.navigation_choice.findData('astar'))
         self.window.grid_resolution.setValue(.2)
         self.window.navigation_clearance.setValue(.35)
         self.window.simulation_speed.setValue(5)
@@ -90,11 +146,104 @@ class EditorTests(unittest.TestCase):
             self.window.launch()
             start.assert_called_once()
         arguments=self.window.process.arguments()
-        self.assertEqual(arguments[arguments.index('--navigation')+1],'astar')
+        self.assertEqual(arguments[arguments.index('--navigation')+1],'auto')
         self.assertEqual(arguments[arguments.index('--simulation-speed')+1],'5.0')
         self.assertEqual(arguments[arguments.index('--grid-resolution')+1],'0.2')
         self.assertEqual(arguments[arguments.index('--navigation-clearance')+1],'0.35')
         self.assertEqual(json.loads(self.window.pending_scenario)['type'],'dungeon')
+
+    def test_robot_selection_uses_matching_controller_without_navigation_selector(self):
+        from navprobe.assets import EXAMPLES, controller_mode, example_for_path
+        self.assertFalse(hasattr(self.window, 'navigation_choice'))
+        self.window.category_choice.setCurrentIndex(self.window.category_choice.findData('dungeons'))
+        for key, mode in (('simple_robot', 'astar'), ('google_robot', 'line'),
+                          ('tiago_robot', 'dwa'), ('tiago_predictive_robot', 'dwa')):
+            with self.subTest(robot=key):
+                example = next(item for item in EXAMPLES if item.key == key)
+                self.window.robot_choice.setCurrentIndex(self.window.robot_choice.findData(str(example.path)))
+                with patch.object(self.window.process, 'start') as start, \
+                     patch.object(QMessageBox, 'warning') as warning:
+                    self.window.launch()
+                    warning.assert_not_called()
+                    start.assert_called_once()
+                arguments = self.window.process.arguments()
+                path = arguments[arguments.index('--robot') + 1]
+                self.assertEqual(example_for_path(path), example)
+                self.assertEqual(arguments[arguments.index('--navigation') + 1], 'auto')
+                self.assertEqual(controller_mode(path, self.window.scenario()), mode)
+
+    def test_planning_settings_follow_robot_and_automatic_driving(self):
+        from navprobe.assets import EXAMPLES
+        self.assertFalse(self.window.grid_resolution.isEnabled())  # Empty corridor uses line following.
+        self.window.category_choice.setCurrentIndex(self.window.category_choice.findData('dungeons'))
+        self.assertTrue(self.window.grid_resolution.isEnabled())
+        self.window.grid_resolution.setValue(.2)
+        self.window.navigation_clearance.setValue(.5)
+        google = next(item for item in EXAMPLES if item.key == 'google_robot')
+        self.window.robot_choice.setCurrentIndex(self.window.robot_choice.findData(str(google.path)))
+        self.assertFalse(self.window.grid_resolution.isEnabled())
+        self.assertFalse(self.window.navigation_clearance.isEnabled())
+        with patch.object(self.window.process, 'start') as start, \
+             patch.object(QMessageBox, 'warning') as warning:
+            self.window.launch()
+            warning.assert_not_called()
+            start.assert_called_once()
+        self.assertNotIn('--grid-resolution', self.window.process.arguments())
+        self.assertNotIn('--navigation-clearance', self.window.process.arguments())
+        self.window.robot_choice.setCurrentIndex(0)
+        self.assertTrue(self.window.grid_resolution.isEnabled())
+        self.assertEqual(self.window.grid_resolution.value(), .2)
+        self.assertEqual(self.window.navigation_clearance.value(), .5)
+        self.window.auto_follow.setChecked(False)
+        self.assertFalse(self.window.grid_resolution.isEnabled())
+        with patch.object(self.window.process, 'start') as start:
+            self.window.launch()
+            start.assert_called_once()
+        self.assertNotIn('--auto-follow', self.window.process.arguments())
+        self.assertNotIn('--navigation', self.window.process.arguments())
+
+    def test_toml_matching_navigation_loads_and_launches_automatically(self):
+        path = Path(self.directory.name) / 'automatic.toml'
+        for robot, navigation in (('simple_robot', 'astar'), ('tiago_robot', 'dwa'),
+                                  ('tiago_predictive_robot', 'dwa')):
+            with self.subTest(robot=robot):
+                path.write_text(f'''version = 1
+[scenario]
+maze = true
+maze_rows = 2
+maze_columns = 2
+width = 2.5
+[run]
+robot = "{robot}"
+navigation = "{navigation}"
+''')
+                self.window.apply_config(path)
+                with patch.object(self.window.process, 'start') as start, \
+                     patch.object(QMessageBox, 'warning') as warning:
+                    self.window.launch()
+                    warning.assert_not_called()
+                    start.assert_called_once()
+                arguments = self.window.process.arguments()
+                self.assertEqual(arguments[arguments.index('--navigation') + 1], 'auto')
+
+    def test_toml_navigation_override_is_not_silently_changed(self):
+        path = Path(self.directory.name) / 'override.toml'
+        path.write_text('''version = 1
+[scenario]
+maze = true
+maze_rows = 2
+maze_columns = 2
+[run]
+robot = "simple_robot"
+navigation = "line"
+''')
+        original = self.window.scenario()
+        with self.assertRaisesRegex(ValueError, "GUI selects navigation automatically.*CLI or Python API"):
+            self.window.apply_config(path)
+        self.assertEqual(self.window.scenario(), original)
+        # The same explicit override remains valid through the shared library service.
+        from navprobe import prepare_run
+        self.assertEqual(prepare_run(path).options.navigation, 'line')
 
     def test_full_zip_without_manifest_launches_as_script(self):
         from zipfile import ZipFile
@@ -241,6 +390,8 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(self.window.process.state(), QProcess.ProcessState.NotRunning)
             warning.assert_called_once()
             self.assertIn("Cannot inspect robot", str(warning.call_args))
+            self.assertEqual(self.window.status.property('severity'), 'error')
+            self.assertIn('Cannot inspect robot', self.window.status.text())
         self.assertFalse(self.window.launch_button.isEnabled())
         self.assertFalse(self.window.stop_button.isEnabled())
 

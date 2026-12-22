@@ -311,7 +311,7 @@ smaller bounds and room sizes for quick experiments. Existing saved JSON retains
 its explicit dimensions; new defaults do not resize previously saved scenes.
 Box-to-box separation uses conservative bounding circles in Scenic.
 
-In the GUI choose any generated layout and set the shared **Static boxes**, size, height,
+In the GUI choose any generated layout, expand **Static obstacles**, and set the shared **Static boxes**, size, height,
 clearance, **Robot clearance radius**, **Object placement**, and **Object seed (Scenic)** fields. Finish editing a field (Enter or
 move focus) to update placement. The top-down preview shows brown boxes; the
 simulation and exported XML contain the same fixed collision geometry. Zero
